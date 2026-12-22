@@ -28,13 +28,17 @@ Cada classe é um `QObject` em `bottega/bridges/`, registrado no `QWebChannel` c
 | Nome no canal | Classe | Slots | Sinais |
 |---|---|---|---|
 | `terminal` | `TerminalBridge(manager)` | `start(sid, shell, cwd, command, cols, rows) -> str`; `write(sid, data)`; `resize(sid, cols, rows)`; `kill(sid)`; `shells() -> str` (lista JSON) | `output(str sid, str data)`; `exited(str sid, int code)` |
-| `store` | `StoreBridge(store, parent_window)` | `load() -> str` (`{"data":…, "recovered": bool}`); `save(json) -> str`; `exportData() -> str`; `importData() -> str` | nenhum |
+| `store` | `StoreBridge(store, parent_window)` | `load() -> str` (`{"data":…, "recovered": bool}`); `save(json) -> str`; `exportData() -> str`; `importData() -> str`; `pickFolder(current) -> str` | nenhum |
 | `http` | `HttpBridge()` | `send(rid, json_request)`; `waitPort(rid, port, timeout_ms)`; `toCurl(json_request) -> str`; `fromCurl(text) -> str` | `response(str rid, str json)`; `portReady(str rid, bool ok)` |
 | `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()` | nenhum |
 
 Retorno `str` de `start` e `save`: `""` em caso de sucesso, ou um código de erro (`"cwd_missing"`, `"shell_missing"`, `"start_failed"`, `"save_failed"`), que também é chave de tradução.
 
 Em `HttpBridge`, `json_request` é a requisição mais o campo `base` do projeto; `fromCurl` devolve `""` se o texto não for um curl.
+
+`exportData` devolve `""`, `"cancelled"` ou `"save_failed"`; `importData` devolve `""`, `"cancelled"` ou `"import_invalid"`. `pickFolder` abre o seletor de pastas e devolve o caminho, ou `""` se cancelado (acrescentado na onda 0 para a tarefa 2.3).
+
+Cada módulo de `bridges/` tem uma fábrica `create(context) -> QObject` (`context.data_dir`, `context.view`, `context.bridges`), chamada por `app.py` na ordem da tabela. `TerminalBridge` expõe `.manager`.
 
 `command` vazio em `start` abre um shell interativo. `command` preenchido executa e encerra.
 
