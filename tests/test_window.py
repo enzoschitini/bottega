@@ -1,6 +1,6 @@
 import pytest
-from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QRect, QSettings, Qt
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
 
 from bottega.window import MIN_HEIGHT, MIN_WIDTH, WindowController
 from helpers import wait_until
@@ -20,6 +20,12 @@ class FakeSessions:
 class Quits(list):
     def __call__(self):
         self.append(True)
+
+
+@pytest.fixture(autouse=True)
+def tray_available(monkeypatch):
+    """The offscreen platform has no system tray; Windows does."""
+    monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True))
 
 
 @pytest.fixture
@@ -198,3 +204,59 @@ def test_the_bridge_drives_a_real_controller(page, js):
     assert wait_until(lambda: not page.isVisible(), 5)
     controller.show_window()
     assert page.isVisible()
+
+
+def on_screen(view):
+    return view.screen().availableGeometry().contains(view.geometry())
+
+
+def test_without_a_system_tray_the_window_is_only_minimized(window, monkeypatch):
+    view, controller = window
+    monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: False))
+    controller.minimize()
+    assert view.isVisible() and view.isMinimized()  # still reachable from the taskbar
+    controller.show_window()
+    assert not view.isMinimized()
+
+
+def test_a_cancelled_shutdown_leaves_quit_and_close_working(window, sessions, quits, qtbot):
+    view, controller = window
+    controller._session_ending()
+    view.close()  # Windows closing the windows: must not be refused
+    assert not view.isVisible() and sessions.killed is False and quits == []
+    qtbot.wait(10)  # the shutdown was cancelled and the application goes on
+    controller.show_window()
+    view.close()
+    assert not view.isVisible() and quits == []
+    controller.quit()
+    assert sessions.killed is True and quits == [True]
+
+
+def test_quit_works_while_the_session_is_ending(window, quits):
+    _, controller = window
+    controller._session_ending()
+    controller.quit()
+    assert quits == [True]
+
+
+def test_a_window_saved_on_a_monitor_that_is_gone_comes_back(make, data_dir):
+    view, controller = make()
+    controller.toggle_maximize()
+    controller.minimize()
+    saved = QSettings(str(data_dir / "window.ini"), QSettings.Format.IniFormat)
+    saved.setValue("normal", QRect(3000, 2000, 790, 500))
+    saved.sync()
+
+    other, again = make()
+    assert wait_until(lambda: fills_screen(other), 2)
+    again.toggle_maximize()
+    assert on_screen(other) and (other.width(), other.height()) == (790, 500)
+
+
+def test_showing_an_unreachable_window_brings_it_back(window):
+    view, controller = window
+    view.setGeometry(5, 40, 790, 500)
+    controller.minimize()
+    view.move(3000, 2000)
+    controller.show_window()
+    assert on_screen(view)

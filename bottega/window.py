@@ -5,12 +5,13 @@ Nothing here touches the system: the window placement goes to ``window.ini`` in 
 """
 
 import ctypes
+import hashlib
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSettings, Qt, QTimer
+from PySide6.QtCore import QEvent, QLockFile, QObject, QPoint, QRect, QSettings, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
@@ -47,6 +48,17 @@ class Sessions(Protocol):
     def kill_all(self) -> None: ...
 
 
+def _reachable(rect: QRect) -> QRect:
+    """``rect`` if its window buttons are on some screen; else centred on the main one."""
+    buttons = rect.topLeft() + QPoint(40, 20)
+    if any(s.availableGeometry().contains(buttons) for s in QGuiApplication.screens()):
+        return rect
+    area = QGuiApplication.primaryScreen().availableGeometry()
+    result = QRect(QPoint(), rect.size().boundedTo(area.size()))
+    result.moveCenter(area.center())
+    return result
+
+
 class WindowController(QObject):
     def __init__(
         self,
@@ -63,6 +75,7 @@ class WindowController(QObject):
         self.lang = "en"
         self._quit_app = QApplication.quit if quit_app is None else quit_app
         self._quitting = False
+        self._session_closing = False  # Windows is closing the windows to log off
         self._restored = False
         self._normal: QRect | None = None  # geometry before the last maximize
         ini = Path(data_dir or default_data_dir()) / "window.ini"
@@ -100,9 +113,12 @@ class WindowController(QObject):
     # --- the three buttons, dragging and resizing ---
 
     def minimize(self) -> None:
-        """Yellow button: always to the tray."""
+        """Yellow button: always to the tray (to the taskbar if there is none)."""
         self._save_placement()
-        self.view.hide()
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.view.hide()
+        else:
+            self.view.showMinimized()
         self.refresh_tooltip()
 
     def close(self) -> None:
@@ -118,7 +134,7 @@ class WindowController(QObject):
         if self.view.isMaximized():  # maximized by Windows itself (Win+Up)
             self.view.showNormal()
         elif self._is_maximized():
-            self.view.setGeometry(self._normal)
+            self.view.setGeometry(_reachable(self._normal))
         else:
             self._maximize(self.view.geometry())
 
@@ -159,6 +175,9 @@ class WindowController(QObject):
         state = self.view.windowState() & ~Qt.WindowState.WindowMinimized
         self.view.setWindowState(state | Qt.WindowState.WindowActive)
         self.view.show()
+        geometry = self.view.geometry()
+        if _reachable(geometry) != geometry:
+            self.view.setGeometry(_reachable(geometry))
         self.view.raise_()
         self.view.activateWindow()
 
@@ -225,11 +244,17 @@ class WindowController(QObject):
 
     def _session_ending(self, *_) -> None:
         self._save_placement()
-        self._quitting = True
+        self._session_closing = True
+        # The windows are closed before the event loop runs again; if the shutdown
+        # is cancelled the application must behave as before.
+        QTimer.singleShot(0, self, self._session_goes_on)
+
+    def _session_goes_on(self) -> None:
+        self._session_closing = False
 
     def eventFilter(self, watched, event) -> bool:
         kind = event.type()
-        if kind == QEvent.Type.Close and not self._quitting:
+        if kind == QEvent.Type.Close and not (self._quitting or self._session_closing):
             self.close()
             if not self._quitting:  # it went to the tray
                 event.ignore()
@@ -243,21 +268,47 @@ class WindowController(QObject):
                 self.view.restoreGeometry(geometry)
                 normal = self._placement.value("normal")
                 if isinstance(normal, QRect) and normal.isValid():
-                    self._maximize(normal)
+                    self._maximize(_reachable(normal))
         return False
 
 
-def single_instance(name: str = "Bottega-single") -> QLocalServer | None:
-    """The server that marks this instance, or ``None`` after waking the one already running."""
+def single_instance(
+    name: str = "Bottega-single", *, data_dir: Path | None = None
+) -> QLocalServer | None:
+    """The server that marks this instance, or ``None`` after waking the one already running.
+
+    One instance per data folder: copies of the portable app do not block each other. Keep a
+    reference to the returned server, which holds the lock.
+    """
+    folder = Path(data_dir or default_data_dir()).resolve()
+    key = hashlib.sha256(str(folder).lower().encode()).hexdigest()[:16]
+    name = f"{name}-{key}"
+
+    # Windows lets two servers listen on the same pipe, so the lock file is what decides.
+    lock = None
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        lock = QLockFile(str(folder / "bottega.lock"))
+        lock.setStaleLockTime(0)  # stale only if its process is gone, however old
+        if not lock.tryLock(0) and lock.error() == QLockFile.LockError.LockFailedError:
+            _wake(name)
+            return None
+    except OSError as error:
+        print(f"Bottega: no single instance lock: {error}", file=sys.stderr)
+
+    server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    if not server.listen(name):
+        print(f"Bottega: single instance cannot be woken: {server.errorString()}", file=sys.stderr)
+    server.lock = lock  # released when the server is discarded
+    return server
+
+
+def _wake(name: str) -> None:
     socket = QLocalSocket()
     socket.connectToServer(name)
-    if socket.waitForConnected(500):
+    if socket.waitForConnected(1000):
         if sys.platform == "win32":
             # The new process may take the foreground; pass that right to the running one.
             ctypes.windll.user32.AllowSetForegroundWindow(-1)
         socket.disconnectFromServer()
-        return None
-    server = QLocalServer()
-    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    server.listen(name)
-    return server

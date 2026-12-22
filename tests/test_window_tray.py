@@ -1,11 +1,13 @@
 import uuid
 
 import pytest
+from PySide6.QtCore import QLockFile
+from PySide6.QtNetwork import QLocalServer
 
 from bottega.window import single_instance
 from helpers import wait_until
 
-from test_window import make, quits, sessions, window  # noqa: F401  (fixtures)
+from test_window import make, quits, sessions, tray_available, window  # noqa: F401  (fixtures)
 
 
 @pytest.fixture
@@ -35,6 +37,29 @@ def test_a_new_instance_can_start_after_the_first_is_gone(qtbot, name):
     again = single_instance(name)
     assert again
     again.close()
+
+
+def test_the_lock_rejects_an_instance_that_is_not_listening_yet(qtbot, name, data_dir):
+    data_dir.mkdir()
+    lock = QLockFile(str(data_dir / "bottega.lock"))
+    assert lock.tryLock(0)
+    assert single_instance(name) is None
+    lock.unlock()
+
+
+def test_copies_with_their_own_data_do_not_block_each_other(qtbot, name, tmp_path):
+    first = single_instance(name, data_dir=tmp_path / "a")
+    second = single_instance(name, data_dir=tmp_path / "b")
+    assert first and second and first.serverName() != second.serverName()
+    first.close()
+    second.close()
+
+
+def test_the_application_still_starts_if_it_cannot_listen(qtbot, name, monkeypatch, capsys):
+    monkeypatch.setattr(QLocalServer, "listen", lambda self, _: False)
+    server = single_instance(name)
+    assert server is not None and "single instance" in capsys.readouterr().err
+    assert single_instance(name) is None  # the lock still keeps a second one out
 
 
 @pytest.mark.parametrize("watch_first", [True, False])
