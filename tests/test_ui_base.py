@@ -3,7 +3,8 @@ import pytest
 from helpers import wait_until
 
 # One project with a pinned command and a request, as the sidebar would save it.
-SEED = """state.data.projects = [{id:'p', name:'Proj', path:'C:/', base:'http://127.0.0.1:8000', open:true,
+# Sessions opened by these tests use CMD: an interactive PowerShell is never started.
+SEED = """state.data.settings.shell = 'CMD'; state.data.projects = [{id:'p', name:'Proj', path:'C:/', base:'http://127.0.0.1:8000', open:true,
   folders:[],
   commands:[{id:'c', name:'Lister', cmd:'dir', shell:'CMD', sub:'', port:null, fav:true, folder:null}],
   requests:[{id:'r', name:'Users', method:'GET', url:'{{base}}/users', headers:'', body:'', folder:null}]}];
@@ -160,3 +161,31 @@ def test_every_text_exists_in_three_languages(js):
                 "save_failed", "request_failed", "dataRecovered", "import_invalid", "truncated"]:
         assert js(f"key => 0, TEXT[{key!r}] !== undefined") is True, key
     assert js("t('request_failed', {x: 'boom'})") == "Request failed: boom"
+
+
+def test_no_interactive_powershell_is_opened_here(seeded):
+    seeded("newSession()")
+    assert seeded("tabs.at(-1).shell") == "CMD"
+
+
+def test_restarting_twice_in_a_row_starts_once(seeded):
+    seeded("""window.started = 0; window.stops = [];
+        startProcess = tab => { started++; tab.state = 'run'; };
+        stopProcess = () => new Promise(done => stops.push(done));
+        openItem('c'); tabs[0].state = 'run'; restartCommand('c'); restartCommand('c'); 0""")
+    assert seeded("stops.length") == 1
+    seeded("stops[0]()")
+    assert seeded("started") == 1
+    seeded("restartCommand('c'); 0")  # the guard ends with the restart
+    assert seeded("stops.length") == 2
+
+
+@pytest.mark.parametrize("meanwhile", ["closeTab('c')", "closeTab('c'); openItem('c')", "state.data.projects = []"])
+def test_restart_gives_up_if_the_tab_or_command_is_gone(seeded, meanwhile):
+    seeded("""window.started = 0; window.stops = []; window.realStop = stopProcess;
+        startProcess = () => started++;
+        stopProcess = () => new Promise(done => stops.push(done));
+        openItem('c'); window.pending = restartCommand('c'); 0""")
+    seeded(f"stopProcess = () => Promise.resolve(); {meanwhile}")
+    seeded("stops[0](); pending")
+    assert seeded("started") == 0

@@ -65,11 +65,15 @@ async function restartCommand(id) {
     return call(tabOf(id), "submit");
   }
   if (tab.kind === "request") return call(tab, "submit");
-  if (tab.kind !== "command") return;
-  await stopProcess(tab);
+  if (tab.kind !== "command" || tab.restarting) return;
+  tab.restarting = true;
+  try { await stopProcess(tab); } finally { delete tab.restarting; }
+  /* the tab may have been closed, or the command deleted, while the process was ending */
+  const found = findItem(id);
+  if (tabOf(id) !== tab || !found) return;
   call(tab, "clear");
   go(id);
-  startProcess(tab, findItem(id).item.cmd);
+  startProcess(tab, found.item.cmd);
 }
 function stopTab(id = active) {
   const tab = tabOf(id);
