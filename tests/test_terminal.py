@@ -515,3 +515,14 @@ def test_the_dll_folder_of_a_package_is_not_inherited(monkeypatch, tmp_path):
         assert current() == str(tmp_path)
     finally:
         kernel32.SetDllDirectoryW(None)
+
+
+def test_a_package_built_inside_a_project_drops_that_venv(monkeypatch, tmp_path):
+    """PyInstaller deletes VIRTUAL_ENV before the application runs; the PATH entry stays."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "dist" / "App" / "_internal"), raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "dist" / "App" / "App.exe"))
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    other = tmp_path / "elsewhere" / ".venv" / "Scripts"
+    monkeypatch.setenv("PATH", os.pathsep.join([str(tmp_path / ".venv" / "Scripts"), str(other)]))
+    assert child_environment()["PATH"] == str(other)

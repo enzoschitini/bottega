@@ -20,6 +20,7 @@ import time
 import winreg
 from collections.abc import Callable
 from ctypes import wintypes
+from pathlib import Path
 
 import winpty
 
@@ -141,7 +142,6 @@ def _remove_own_settings(env: dict[str, str]) -> None:
     venvs = [_OWN_VENV]
     if active := env.pop("VIRTUAL_ENV", None):
         venvs.append(os.path.join(active, "Scripts"))
-    unwanted = {_same_folder(folder) for folder in venvs}
     bundle = None
     if getattr(sys, "frozen", False):
         # Set by PyInstaller's bootloader and hooks: they point into the package.
@@ -149,6 +149,11 @@ def _remove_own_settings(env: dict[str, str]) -> None:
             if name in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH") or name.startswith("_PYI_"):
                 del env[name]
         bundle = _same_folder(sys._MEIPASS)
+        # PyInstaller has already deleted VIRTUAL_ENV. A package run from inside the project
+        # that built it still has that project's environment on the PATH.
+        venvs += [os.path.join(parent, ".venv", "Scripts") for parent in Path(sys.executable).parents]
+
+    unwanted = {_same_folder(folder) for folder in venvs}
 
     def keep(entry: str) -> bool:
         if not entry:
