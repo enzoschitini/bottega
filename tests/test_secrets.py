@@ -1,8 +1,10 @@
 import json
 import re
 
+import pytest
+
 from bottega.core.secrets import SENSITIVE, SecretVault
-from bottega.core.store import Store
+from bottega.core.store import Store, empty_data
 
 from test_store import data_named
 
@@ -85,7 +87,7 @@ def stored(folder):
 def test_deleted_request_removes_secret(tmp_path):
     store = Store(tmp_path)
     store.save(data_named("p", TOKEN))
-    assert stored(tmp_path) == {"r1:authorization": "Bearer abc123"}
+    assert list(stored(tmp_path).values()) == ["Bearer abc123"]
     data = data_named("p")
     data["projects"][0]["requests"] = []
     store.save(data)
@@ -97,4 +99,67 @@ def test_removed_or_cleared_header_removes_secret(tmp_path):
     for headers in ("", "Authorization: ", "Authorization: plain text removed\n"):
         store.save(data_named("p", TOKEN + "\nCookie: z"))
         store.save(data_named("p", headers))
-        assert "r1:cookie" not in stored(tmp_path)
+        assert "z" not in stored(tmp_path).values()
+
+
+def request_data(url, base="http://127.0.0.1:8000", headers=TOKEN):
+    data = data_named("p", headers)
+    data["projects"][0]["base"] = base
+    data["projects"][0]["requests"][0]["url"] = url
+    return data
+
+
+def import_after_saving(tmp_path, saved, changed):
+    store = Store(tmp_path / "data")
+    store.save(saved)
+    source = tmp_path / "in.json"
+    changed["projects"][0]["requests"][0]["headers"] = "Authorization: {{secret}}"
+    source.write_text(json.dumps(changed), encoding="utf-8")
+    return header_of(store.import_(source))
+
+
+@pytest.mark.parametrize("url, base", [
+    ("http://evil.example/", "http://127.0.0.1:8000"),
+    ("{{base}}/", "http://evil.example"),
+    ("{{base}}/", "https://127.0.0.1:8000"),
+    ("{{base}}/", "http://127.0.0.1:9000"),
+    ("{{base}}.evil.example/", "http://good.example"),
+    ("{{base}}@evil.example/", "http://127.0.0.1:8000"),
+    ("evil.example/", "http://127.0.0.1:8000"),
+])
+def test_token_is_never_given_to_another_origin(tmp_path, url, base):
+    saved = request_data("{{base}}/", "http://good.example" if "good" in base + url else "http://127.0.0.1:8000")
+    assert import_after_saving(tmp_path, saved, request_data(url, base)) == "Authorization: "
+
+
+@pytest.mark.parametrize("url, base", [
+    ("{{base}}/other?page=2", "http://api.example"),
+    ("HTTP://API.example:80/x", "http://unused.example"),
+])
+def test_token_follows_the_same_origin(tmp_path, url, base):
+    saved = request_data("{{base}}/users", "http://api.example")
+    assert import_after_saving(tmp_path, saved, request_data(url, base)) == TOKEN
+
+
+def test_changing_the_address_in_the_app_keeps_the_token(tmp_path):
+    store = Store(tmp_path)
+    store.save(request_data("{{base}}/"))
+    moved = request_data("{{base}}/", "http://other.example")
+    store.save(moved)
+    assert Store(tmp_path).load()[0] == moved
+    assert len(stored(tmp_path)) == 1
+
+
+def test_secrets_of_before_the_import_stay_recoverable(tmp_path):
+    store = Store(tmp_path / "data")
+    store.save(data_named("p", TOKEN))
+    source = tmp_path / "empty.json"
+    source.write_text(json.dumps(empty_data()), encoding="utf-8")
+    store.import_(source)
+    store.save(empty_data() | {"settings": {**empty_data()["settings"], "lang": "it"}})  # prunes
+    assert stored(tmp_path / "data") == {}
+    old = tmp_path / "old"
+    old.mkdir()
+    for name in ("data.json", "secrets.dat"):
+        (old / name).write_bytes((tmp_path / "data" / f"{name}.before-import").read_bytes())
+    assert header_of(Store(old).load()[0]) == TOKEN

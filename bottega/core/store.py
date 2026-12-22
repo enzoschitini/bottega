@@ -1,11 +1,23 @@
 """``data.json``: written so that it survives crashes, with the secrets kept elsewhere."""
 
+import copy
 import json
+import math
 from pathlib import Path
 
 from bottega.core.secrets import SecretVault, atomic_write, set_aside
 
 VERSION = 1
+MAX_DEPTH = 32  # a valid file needs 5
+MAX_INTEGER = 2**53  # beyond it JavaScript does not keep the value
+
+_SETTINGS = {
+    "lang": ("en", "it", "pt"),
+    "theme": ("dark", "light"),
+    "shell": ("PowerShell", "CMD", "Git Bash"),
+    "size": ("12", "13", "15", "17"),
+    "onClose": ("tray", "quit"),
+}
 
 _PROJECT = {"id": str, "name": str, "path": str, "base": str}
 _ITEMS = {
@@ -30,33 +42,79 @@ def _check(entry, fields: dict) -> None:
     _require(all(isinstance(entry.get(name), kind) for name, kind in fields.items()))
 
 
+def _check_values(data) -> None:
+    """Refuse what would break the interface or the next save, in any field. Not recursive."""
+    pending = [(data, 0)]
+    while pending:
+        value, depth = pending.pop()
+        _require(depth <= MAX_DEPTH)
+        if isinstance(value, dict):
+            pending += [(child, depth + 1) for pair in value.items() for child in pair]
+        elif isinstance(value, list):
+            pending += [(child, depth + 1) for child in value]
+        elif isinstance(value, str):
+            value.encode()  # a lone surrogate cannot be written: UnicodeEncodeError
+        elif isinstance(value, float):
+            _require(math.isfinite(value))
+        elif isinstance(value, int):
+            _require(abs(value) <= MAX_INTEGER)
+
+
 def _validate(data) -> dict:
-    """``data`` if the interface can work with it, else ``ValueError``. Extra fields are kept."""
+    """A normalized copy of ``data``, or ``ValueError``. Unknown fields are kept.
+
+    Settings outside the allowed values take the default, and a reference to a folder that does
+    not exist in the same project and section becomes ``None``.
+    """
+    _check_values(data)
     _require(isinstance(data, dict) and data.get("version") == VERSION)
     _require(isinstance(data.get("settings"), dict) and isinstance(data.get("projects"), list))
-    _require(all(isinstance(value, str) for value in data["settings"].values()))
+    data = copy.deepcopy(data)
+
+    defaults = empty_data()["settings"]
+    for name, allowed in _SETTINGS.items():
+        if data["settings"].get(name) not in allowed:
+            data["settings"][name] = defaults[name]
+
+    ids: set[str] = set()
+
+    def unique(entry):
+        _require(entry["id"] not in ids)
+        ids.add(entry["id"])
+
     for project in data["projects"]:
         _check(project, _PROJECT)
+        unique(project)
         for section, fields in _ITEMS.items():
             _require(isinstance(project.get(section), list))
             for item in project[section]:
                 _check(item, fields)
+                unique(item)
+        for section in ("commands", "requests"):
+            folders = {folder["id"] for folder in project["folders"] if folder["kind"] == section}
+            for item in project[section]:
                 _require(isinstance(item.get("folder"), str | None))
                 _require(isinstance(item.get("sub"), str | None))
                 _require(isinstance(item.get("port"), int | float | None))
+                if item.get("folder") not in folders:
+                    item["folder"] = None
     return data
+
+
+def _not_a_number(text: str):
+    raise ValueError(f"{text} is not JSON")
 
 
 def _parse(content: bytes) -> dict:
     """The data in ``content``; ``ValueError`` if it is damaged or something else."""
     try:
-        return _validate(json.loads(content.decode("utf-8-sig")))
+        return _validate(json.loads(content.decode("utf-8-sig"), parse_constant=_not_a_number))
     except RecursionError as error:
         raise ValueError("not a Bottega data file") from error
 
 
 def _encode(data: dict) -> bytes:
-    return json.dumps(data, ensure_ascii=False, indent=2).encode()
+    return json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode()
 
 
 class Store:
@@ -67,15 +125,16 @@ class Store:
         self.backup = self.data_dir / "data.json.bak"
 
     def load(self) -> tuple[dict, bool]:
-        """``(data, recovered)``. A damaged file is renamed and the backup takes its place."""
-        data, recovered = self._current()
+        """``(data, recovered)``; ``recovered`` means that the backup took the file's place.
+
+        Damaged files, the backup included, are renamed and never lost.
+        """
+        data, recovered = self._read(self.path), False
         if data is None:
-            try:
-                content = self.backup.read_bytes()
-                data = _parse(content)
-            except (FileNotFoundError, ValueError):
-                return empty_data(), recovered
-            atomic_write(self.path, content)
+            data = self._read(self.backup)
+            if data is None:
+                return empty_data(), False
+            atomic_write(self.path, self.backup.read_bytes())
             recovered = True
         return self.secrets.restore(data), recovered
 
@@ -97,29 +156,36 @@ class Store:
             data = _parse(Path(path).read_bytes())
         except OSError as error:
             raise ValueError("cannot read the file") from error
-        current, _ = self._current()
-        if current is not None:
-            atomic_write(self.data_dir / "data.json.before-import", self.path.read_bytes())
-        # No pruning here: the copy above keeps its secrets until the next save.
+        self._keep_before_import()
         self._write(data)
         return self.load()[0]
 
-    def _current(self) -> tuple[dict | None, bool]:
-        """``(data.json as stored, was damaged)``. A damaged file is renamed, never lost."""
+    def _keep_before_import(self) -> None:
+        """Copies of the data and of its secrets, which the next save would prune."""
+        if self._read(self.path) is not None:
+            atomic_write(self.data_dir / "data.json.before-import", self.path.read_bytes())
+        copy_of_secrets = self.data_dir / "secrets.dat.before-import"
+        if self.secrets.path.exists():
+            atomic_write(copy_of_secrets, self.secrets.path.read_bytes())
+        else:
+            copy_of_secrets.unlink(missing_ok=True)
+
+    def _read(self, path: Path) -> dict | None:
+        """The data in ``path``; ``None`` if there is none. A damaged file is renamed."""
         try:
-            return _parse(self.path.read_bytes()), False
+            return _parse(path.read_bytes())
         except FileNotFoundError:
-            return None, False
+            return None
         except ValueError:
-            set_aside(self.path)
-            return None, True
+            set_aside(path)
+            return None
 
     def _write(self, data: dict) -> dict:
         """Write ``data`` without its secrets and return what was written."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
         stripped = self.secrets.strip(data)
         content = _encode(stripped)
-        if self._current()[0] is not None:
+        if self._read(self.path) is not None:
             previous = self.path.read_bytes()
             if previous == content:
                 return stripped

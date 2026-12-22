@@ -108,8 +108,11 @@ def test_save_error_is_reported(js):
     assert js("api.store.save({version: 1})") == "save_failed"
 
 
-def test_recovered_data_is_announced(js, page, reload, data_dir):
-    data_dir.mkdir(exist_ok=True)
+def test_recovered_data_is_announced(js, reload, data_dir):
+    add_project(js, "one")
+    js("flushSave()")
+    add_project(js, "two")
+    js("flushSave()")
     (data_dir / "data.json").write_text("{half", encoding="utf-8")
     reload()
     assert js("$('notice').textContent") == "The data file was damaged. A backup was restored."
@@ -154,3 +157,13 @@ def test_import_needs_confirmation_and_a_valid_file(two_commands, dialogs, tmp_p
        "api.store.importData = () => { called = true; return Promise.resolve(''); }")
     js("actions.importData()")
     assert js("[called, state.data.projects[0].commands.length]") == [False, 2]
+
+
+def test_import_warns_when_commands_are_running(two_commands):
+    js = two_commands
+    js("window.asked = []; window.confirm = text => { asked.push(text); return false; }")
+    js("actions.importData()")
+    js("openItem(state.data.projects[0].commands[0].id); tabs[0].state = 'run'; actions.importData()")
+    idle, running = js("asked")
+    assert idle == "Replace all current data?"
+    assert running == "Replace all current data? Importing may stop the commands that are running."

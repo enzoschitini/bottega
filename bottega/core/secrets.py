@@ -14,12 +14,16 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
+import httpx
+
 SENSITIVE = r"^(authorization|cookie|proxy-authorization|.*(token|secret|api-?key).*)$"
 PLACEHOLDER = "{{secret}}"
 
 # "  Name :  value  " -> everything before the value, name, value, trailing blanks
 _HEADER = re.compile(r"^(\s*([^:\s][^:]*?)\s*:[ \t]*)(.*?)(\s*)$")
 _UI_FORBIDDEN = 0x1
+# The same rule as the sender: "localhost:8000/x" means http.
+_BARE_LOCAL = re.compile(r"(localhost|127\.0\.0\.1)(:\d+)?([/?#]|$)", re.IGNORECASE)
 
 
 def atomic_write(path: Path, content: bytes) -> None:
@@ -69,12 +73,29 @@ def _dpapi(function: str, content: bytes) -> bytes:
         kernel32.LocalFree(result.data)
 
 
+def _origin(url: str) -> str:
+    """Where a request goes: scheme, host and port, read with the library that sends it.
+
+    An address without them is its own origin, so that any change to it is a different one.
+    """
+    text = url.strip()
+    try:
+        parsed = httpx.URL("http://" + text if _BARE_LOCAL.match(text) else text)
+    except (httpx.InvalidURL, ValueError):
+        return text
+    if not parsed.scheme or not parsed.host:
+        return text
+    port = parsed.port or {"http": 80, "https": 443}.get(parsed.scheme)
+    return f"{parsed.scheme}://{parsed.raw_host.decode()}:{port}"
+
+
 def _sensitive_headers(data: dict, change) -> dict:
     """A copy of ``data`` where every sensitive value became ``change(key, value)``."""
     data = copy.deepcopy(data)
     for project in data["projects"]:
         for request in project["requests"]:
             seen: dict[str, int] = {}
+            origin = _origin(request["url"].replace("{{base}}", project["base"]))
             lines = request["headers"].split("\n")
             for index, line in enumerate(lines):
                 found = _HEADER.match(line)
@@ -82,7 +103,8 @@ def _sensitive_headers(data: dict, change) -> dict:
                     continue
                 name = found[2].lower()
                 seen[name] = seen.get(name, 0) + 1
-                key = f"{request['id']}:{name}" + (f"#{seen[name]}" if seen[name] > 1 else "")
+                # A value is only given back to the same request going to the same origin.
+                key = json.dumps([request["id"], origin, name, seen[name]])
                 lines[index] = found[1] + change(key, found[3]) + found[4]
             request["headers"] = "\n".join(lines)
     return data

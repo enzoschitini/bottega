@@ -26,7 +26,7 @@ class StoreBridge(QObject):
     def save(self, text):
         try:
             self.store.save(json.loads(text))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return "save_failed"
         return ""
 
