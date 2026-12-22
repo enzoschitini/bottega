@@ -1,66 +1,127 @@
-/* Side bar: projects, folders, commands, requests and their dialogs. */
-const FOLDER_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H13A1.5 1.5 0 0 1 14.500 6v5.500A1.500 1.500 0 0 1 13 13H3a1.500 1.500 0 0 1-1.500-1.500z"/></svg>';
-const NEW_FOLDER_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H13A1.5 1.5 0 0 1 14.500 6v5.500A1.500 1.500 0 0 1 13 13H3a1.500 1.500 0 0 1-1.500-1.500zM8 7v4M6 9h4"/></svg>';
-addText({ importStops: ["Importing may stop the commands that are running.",
-  "L'importazione può fermare i comandi in esecuzione.", "A importação pode encerrar os comandos que estão rodando."] });
-let drag = null, renaming = null, editingCommand = null, editingProject = null;
+/* Side bar: one list per project (folders, commands and requests in the order the user wants),
+   the open terminals, and the dialogs of items and projects. */
+addText({
+  importStops: ["Importing may stop the commands that are running.",
+    "L'importazione può fermare i comandi in esecuzione.", "A importação pode encerrar os comandos que estão rodando."],
+  menuEdit: ["Edit", "Modifica", "Editar"], menuCopy: ["Duplicate", "Duplica", "Duplicar"], menuDelete: ["Delete", "Elimina", "Excluir"],
+  menuFav: ["Add to favorites", "Aggiungi ai preferiti", "Favoritar"], menuUnfav: ["Remove from favorites", "Togli dai preferiti", "Tirar dos favoritos"],
+  menuRename: ["Rename", "Rinomina", "Renomear"], menuDeleteFolder: ["Delete folder and contents", "Elimina cartella e contenuto", "Excluir pasta e o que há nela"],
+  askFolder: ["Delete the folder \"{x}\" and the {n} item(s) inside it?", "Eliminare la cartella \"{x}\" e i suoi {n} elementi?", "Excluir a pasta \"{x}\" e os {n} item(ns) dentro dela?"],
+  askItem: ["Delete \"{x}\"?", "Eliminare \"{x}\"?", "Excluir \"{x}\"?"],
+  newItem: ["New item", "Nuovo elemento", "Novo item"], editRequest: ["Edit request", "Modifica richiesta", "Editar requisição"],
+  kindCommand: ["Command", "Comando", "Comando"], kindRequest: ["Request", "Richiesta", "Requisição"],
+  terminals: ["Terminals", "Terminali", "Terminais"],
+  boot: ["Starts with the project", "Parte con il progetto", "Sobe junto com o projeto"],
+  subPort: ["Port {n}", "Porta {n}", "Porta {n}"],
+  saveItem: ["Save", "Salva", "Salvar"],
+});
+let drag = null, renaming = null, editingCommand = null, editingProject = null, terminalsOpen = true;
 
-function action(label, title, fn) {
-  return el("button", { className: "act", title, ariaLabel: title, textContent: label, onclick: e => { e.stopPropagation(); fn(); } });
+/* --- order: every folder and item has a position among its siblings -------------------------- */
+const everything = project => [...project.folders, ...project.commands, ...project.requests];
+function ensurePos(project) {
+  const missing = entry => typeof entry.pos !== "number";
+  if (!everything(project).some(missing)) return;
+  let max = Math.max(0, ...everything(project).map(entry => entry.pos || 0));
+  /* data from before the single list keeps the order it had on screen */
+  const old = [...project.folders.filter(f => f.kind !== "requests"), ...project.commands,
+    ...project.folders.filter(f => f.kind === "requests"), ...project.requests];
+  for (const entry of old) if (missing(entry)) entry.pos = ++max;
 }
-function newFolder(project, kind) {
-  const folder = { id: uid(), kind, name: t("newFolder"), open: true };
+const isFolder = (project, entry) => project.folders.includes(entry);
+const folderOf = (project, item) => project.folders.some(folder => folder.id === item.folder) ? item.folder : null;
+const siblings = (project, folderId) => everything(project)
+  .filter(entry => isFolder(project, entry) ? !folderId : folderOf(project, entry) === folderId)
+  .sort((a, b) => a.pos - b.pos);
+function place(project, entry, folderId, target, after) {
+  if (!isFolder(project, entry)) entry.folder = folderId;
+  const list = siblings(project, folderId).filter(other => other !== entry);
+  const at = target ? list.indexOf(target) + (after ? 1 : 0) : list.length;
+  list.splice(at, 0, entry);
+  list.forEach((other, i) => other.pos = i + 1);
+}
+function newFolder(project) {
+  ensurePos(project);
+  const folder = { id: uid(), name: t("newFolder"), open: true };
   project.folders.push(folder);
+  ensurePos(project);
   project.open = true;
   renaming = folder.id;
   return folder;
 }
-function newRequest(project) {
-  const request = { id: uid(), name: t("newRequest"), method: "GET", url: "{{base}}/", headers: "", body: "", folder: null };
-  project.requests.push(request);
-  project.open = true;
-  save();
-  openItem(request.id);
-}
-/* only accepts items of the same project and section */
-function droppable(node, project, kind, onDrop, self) {
-  const accepts = () => drag && drag.project === project && drag.kind === kind && drag.item !== self;
-  node.ondragover = e => { if (accepts()) { e.preventDefault(); node.classList.add("drop"); } };
-  node.ondragleave = e => { if (!node.contains(e.relatedTarget)) node.classList.remove("drop"); };
-  node.ondrop = e => {
-    if (!accepts()) return;
-    e.preventDefault();
-    const { item } = drag;
-    drag = null;
-    onDrop(item);
-    save();
-  };
-  return node;
-}
-function itemRow(project, kind, item) {
-  const className = "cmd" + (item.folder ? " inside" : "") + (item.id === active ? " on" : "");
-  const node = kind === "commands"
-    ? row(className, () => openItem(item.id),
-        dot(item.id),
-        el("span", { className: "label", textContent: item.name, title: item.cmd }),
-        tabOf(item.id)?.state === "run" ? action("↻", t("restart"), () => restartCommand(item.id)) : playButton("act play", item),
-        action("✎", t("edit"), () => editCommand(item.id)))
-    : row(className, () => openItem(item.id),
-        el("span", { className: "method " + item.method, textContent: item.method === "DELETE" ? "DEL" : item.method }),
-        el("span", { className: "label", textContent: item.name, title: item.url }));
+
+/* --- drag and drop ---------------------------------------------------------------------------- */
+function dragSource(node, project, entry) {
   node.draggable = true;
   node.ondragstart = e => {
-    drag = { project, kind, item };
-    e.dataTransfer.setData("text/plain", item.name);
+    drag = { project, entry };
+    e.dataTransfer.setData("text/plain", entry.name);
     e.dataTransfer.effectAllowed = "move";
     node.classList.add("dragging");
   };
   node.ondragend = () => { drag = null; render(); };
-  return droppable(node, project, kind, dragged => {
-    /* dropping an item on another one creates a folder with both */
-    if (!item.folder) item.folder = newFolder(project, kind).id;
-    dragged.folder = item.folder;
-  }, item);
+}
+/* zone(height of the pointer, 0 to 1) -> "before" | "after" | "into" */
+function dropTarget(node, accepts, zone, onDrop) {
+  const clear = () => node.classList.remove("drop-before", "drop-after", "drop-into");
+  const where = e => { const box = node.getBoundingClientRect(); return zone((e.clientY - box.top) / box.height); };
+  node.ondragover = e => { if (!drag || !accepts()) return; e.preventDefault(); clear(); node.classList.add("drop-" + where(e)); };
+  node.ondragleave = e => { if (!node.contains(e.relatedTarget)) clear(); };
+  node.ondrop = e => {
+    if (!drag || !accepts()) return;
+    e.preventDefault();
+    const { entry } = drag, at = where(e);
+    drag = null;
+    onDrop(entry, at);
+    save();
+  };
+}
+
+/* --- rows ------------------------------------------------------------------------------------ */
+function removeItem(project, item) {
+  for (const list of [project.commands, project.requests]) if (list.includes(item)) list.splice(list.indexOf(item), 1);
+}
+function duplicate(project, item) {
+  const list = project.commands.includes(item) ? project.commands : project.requests;
+  list.push({ ...item, id: uid(), name: item.name + " (2)", pos: item.pos + 0.5, ...("fav" in item ? { fav: false } : {}) });
+  save();
+}
+function itemRow(project, item) {
+  const isCommand = project.commands.includes(item), tab = tabOf(item.id), status = tab?.state;
+  const sub = !isCommand ? "" : status === "run" ? (item.port ? t("subPort", { n: item.port }) : t("stRun")) : status === "fail" ? t("stFail") : "";
+  const lead = isCommand ? dot(item.id) : el("span", { className: "method " + item.method, textContent: item.method === "DELETE" ? "DEL" : item.method });
+  const node = row(["item", isCommand ? "cmd" : "request", folderOf(project, item) ? "inside" : "", item.id === active ? "on" : "", isCommand && status ? status : ""].filter(Boolean).join(" "),
+    () => openItem(item.id),
+    el("span", { className: "lead" }, lead),
+    el("span", { className: "label", title: isCommand ? item.cmd : item.url }, el("span", { textContent: item.name }), ...(sub ? [el("small", { textContent: sub })] : [])));
+  const up = isCommand && status === "run";
+  const stopButton = iconButton("stop", t("halt") + ": " + item.name, () => stopTab(item.id));
+  stopButton.disabled = !up;
+  node.append(up ? iconButton("again", t("restart") + ": " + item.name, () => restartCommand(item.id), "go")
+    : iconButton("play", t("run") + ": " + item.name, () => {
+      if (isCommand) return runCommand(item.id);
+      openItem(item.id);
+      restartCommand(item.id);
+    }, "go"), stopButton);
+  withMenu(node, () => [
+    [t("menuEdit"), () => editCommand(item.id)],
+    isCommand && [t(item.fav ? "menuUnfav" : "menuFav"), () => { item.fav = !item.fav; save(); }],
+    [t("menuCopy"), () => duplicate(project, item)],
+    [t("menuDelete"), () => { if (confirm(t("askItem", { x: item.name }))) { removeItem(project, item); save(); } }, true],
+  ]);
+  dragSource(node, project, item);
+  const grouping = () => !folderOf(project, item) && !isFolder(project, drag.entry);
+  dropTarget(node, () => drag.project === project && drag.entry !== item && !(folderOf(project, item) && isFolder(project, drag.entry)),
+    y => grouping() && y > .3 && y < .7 ? "into" : y < .5 ? "before" : "after",
+    (dragged, at) => {
+      if (at !== "into") return place(project, dragged, folderOf(project, item), item, at === "after");
+      /* dropping in the middle of another item creates a folder with both */
+      const folder = newFolder(project);
+      folder.pos = item.pos;
+      place(project, item, folder.id);
+      place(project, dragged, folder.id);
+    });
+  return node;
 }
 function folderRow(project, folder) {
   const commit = keep => {
@@ -70,7 +131,7 @@ function folderRow(project, folder) {
     renaming = null;
     save();
   };
-  let label = el("span", { className: "label", textContent: folder.name, title: folder.name });
+  let label = el("span", { className: "label", title: folder.name }, el("span", { textContent: folder.name }));
   if (renaming === folder.id) {
     label = el("input", { value: folder.name, ariaLabel: t("folderName"), onclick: e => e.stopPropagation(), onblur: () => commit(true) });
     label.onkeydown = e => {
@@ -78,89 +139,162 @@ function folderRow(project, folder) {
       if (e.key === "Escape") commit(false);
     };
   }
+  const inside = () => [...project.commands, ...project.requests].filter(item => item.folder === folder.id);
   const node = row("group" + (folder.open ? " open" : ""), () => { folder.open = !folder.open; save(); },
-    el("span", { className: "chev", textContent: "▸" }),
-    el("span", { className: "folder-icon", innerHTML: FOLDER_ICON }),
+    el("span", { className: "lead" }, el("span", { className: "folder-icon", innerHTML: icon("folder") })),
     label,
-    action("✎", t("renameFolder"), () => { renaming = folder.id; render(); }),
-    action("✕", t("deleteFolder"), () => {
-      project[folder.kind].forEach(i => { if (i.folder === folder.id) i.folder = null; });
+    el("span", { className: "count", textContent: inside().length }),
+    el("span", { className: "chev", textContent: "▸" }));
+  withMenu(node, () => [
+    [t("menuRename"), () => { renaming = folder.id; render(); }],
+    [t("menuDeleteFolder"), () => {
+      const items = inside();
+      if (items.length && !confirm(t("askFolder", { x: folder.name, n: items.length }))) return;
+      items.forEach(item => removeItem(project, item));
       project.folders.splice(project.folders.indexOf(folder), 1);
       save();
-    }));
-  return droppable(node, project, folder.kind, dragged => { dragged.folder = folder.id; folder.open = true; });
+    }, true],
+  ]);
+  dragSource(node, project, folder);
+  dropTarget(node, () => drag.project === project && drag.entry !== folder,
+    y => isFolder(project, drag.entry) ? (y < .5 ? "before" : "after") : y < .25 ? "before" : y > .75 ? "after" : "into",
+    (dragged, at) => {
+      if (at === "into") { place(project, dragged, folder.id); folder.open = true; }
+      else place(project, dragged, null, folder, at === "after");
+    });
+  return node;
 }
-function sectionRows(project, kind, title, addLabel, add) {
-  const folderButton = el("button", { className: "act", title: t("newFolder"), ariaLabel: t("newFolder") + ": " + title, innerHTML: NEW_FOLDER_ICON,
-    onclick: e => { e.stopPropagation(); newFolder(project, kind); save(); } });
-  folderButton.dataset.newFolder = kind;
-  const head = row("sub", () => {}, el("span", { className: "label", textContent: title }), folderButton, action("+", addLabel, add));
-  /* dropping on the section title takes the item out of its folder */
-  droppable(head, project, kind, dragged => dragged.folder = null);
-  return [head,
-    ...project.folders.filter(f => f.kind === kind).flatMap(f => [folderRow(project, f),
-      ...(f.open ? project[kind].filter(i => i.folder === f.id).map(i => itemRow(project, kind, i)) : [])]),
-    ...project[kind].filter(i => !i.folder).map(i => itemRow(project, kind, i))];
+function groupHead(className, name, count, onclick, open) {
+  return row("project " + className + (open ? " open" : ""), onclick,
+    el("span", { className: "chev", textContent: "▸" }),
+    el("span", { className: "label", textContent: name, title: name }),
+    el("span", { className: "count", textContent: count }));
+}
+function projectBlock(project) {
+  ensurePos(project);
+  const projects = state.data.projects;
+  const up = project.commands.filter(c => tabOf(c.id)?.state === "run").length;
+  const head = groupHead("", project.name, `${up}/${project.commands.length}`, () => { project.open = !project.open; save(); }, project.open);
+  head.append(
+    iconButton("plus", t("newItem") + ": " + project.name, () => editCommand(null, project.id)),
+    up ? iconButton("stop", t("stopAll") + ": " + project.name, () => stopProject(project))
+      : iconButton("play", t("startAll") + ": " + project.name, () => startProject(project), project.commands.some(c => c.boot) ? "go" : ""));
+  withMenu(head, () => [
+    [t("newItem"), () => editCommand(null, project.id)],
+    [t("newFolder"), () => { newFolder(project); save(); }],
+    [t("detect"), () => detectCommands(project)],
+    [t("repoFile"), () => showRepo(project)],
+    [t("editProject"), () => editProject(project.id)],
+  ]);
+  /* a drag without a project is a project being moved among projects */
+  if (projects.length > 1) dragSource(head, null, project);
+  dropTarget(head, () => drag.project === project || (drag.project === null && drag.entry !== project),
+    y => drag.project === null ? (y < .5 ? "before" : "after") : "into",
+    (dragged, at) => {
+      if (at === "into") return place(project, dragged, null);
+      projects.splice(projects.indexOf(dragged), 1);
+      projects.splice(projects.indexOf(project) + (at === "after" ? 1 : 0), 0, dragged);
+    });
+  const items = [...project.commands, ...project.requests];
+  const body = !project.open ? [] : siblings(project, null).flatMap(entry => !isFolder(project, entry) ? [itemRow(project, entry)]
+    : [folderRow(project, entry), ...(entry.open ? items.filter(i => i.folder === entry.id).sort((a, b) => a.pos - b.pos).map(i => itemRow(project, i)) : [])]);
+  return el("div", { className: "block" }, head, ...body);
+}
+function terminalBlock() {
+  const sessions = tabs.filter(tab => tab.kind === "session");
+  if (!sessions.length) return [];
+  return [el("div", { className: "block" },
+    groupHead("plain", t("terminals"), sessions.length, () => { terminalsOpen = !terminalsOpen; render(); }, terminalsOpen),
+    ...(terminalsOpen ? sessions.map(tab => row("item" + (tab.id === active ? " on" : ""), () => { go(tab.id); call(tab, "focus"); },
+      el("span", { className: "lead" }, el("span", { className: "dot" })),
+      el("span", { className: "label" }, el("span", { textContent: t("session", { n: tab.n }) }), el("small", { textContent: tab.shell })))) : []))];
 }
 function renderSidebar() {
   /* never redraw in the middle of a drag or while a name is being typed */
   const typing = renaming && document.activeElement?.closest("#tree") && document.activeElement.tagName === "INPUT";
   if (drag || typing) return;
-  $("tree").replaceChildren(...state.data.projects.flatMap(project => [
-    row("folder" + (project.open ? " open" : ""), () => { project.open = !project.open; save(); },
-      el("span", { className: "chev", textContent: "▸" }),
-      el("span", { className: "label", textContent: project.name, title: project.path }),
-      action("✎", t("editProject"), () => editProject(project.id))),
-    ...(project.open ? [
-      ...sectionRows(project, "commands", t("commands"), t("newCommand") + ": " + project.name, () => editCommand(null, project.id)),
-      ...sectionRows(project, "requests", t("requests"), t("newRequest") + ": " + project.name, () => newRequest(project)),
-    ] : []),
-  ]));
+  const top = $("tree").scrollTop;
+  $("tree").replaceChildren(...state.data.projects.map(projectBlock), ...terminalBlock());
+  $("tree").scrollTop = top;
   const input = $("tree").querySelector("input");
   if (input) { input.focus(); input.select(); }
 }
 
+/* --- dialogs --------------------------------------------------------------------------------- */
+const COMMAND_FIELDS = ["cmd", "sub", "port", "shell", "fav", "boot"];
+const REQUEST_FIELDS = ["method", "url"];
+function showKind(kind) {
+  const form = $("cmdForm"), request = kind === "request";
+  for (const [names, hidden] of [[COMMAND_FIELDS, request], [REQUEST_FIELDS, !request]]) {
+    for (const name of names) {
+      const field = form.elements[name];
+      field.disabled = hidden;
+      field.closest("label").hidden = hidden;
+    }
+  }
+}
+/* opens the form of a new item, or of the command or request with this id */
 function editCommand(id, projectId) {
   if (!state.data.projects.length) return editProject();
   const form = $("cmdForm"), found = id ? findItem(id) : null;
+  const kind = found?.kind || "command", item = found?.item;
   editingCommand = id;
   form.reset();
   form.elements.project.replaceChildren(...state.data.projects.map(p => el("option", { value: p.id, textContent: p.name })));
-  fillShells(form.elements.shell, found?.item.shell);
-  form.elements.shell.value = found?.item.shell || state.data.settings.shell;
-  if (found) {
-    form.elements.name.value = found.item.name;
-    form.elements.cmd.value = found.item.cmd;
-    form.elements.fav.checked = found.item.fav;
-    form.elements.sub.value = found.item.sub || "";
-    form.elements.port.value = found.item.port || "";
+  fillShells(form.elements.shell, item?.shell);
+  form.elements.kind.value = kind;
+  for (const radio of form.elements.kind) radio.disabled = !!id;
+  form.elements.shell.value = item?.shell || state.data.settings.shell;
+  form.elements.method.value = item?.method || "GET";
+  form.elements.url.value = item?.url ?? "{{base}}/";
+  if (item) form.elements.name.value = item.name;
+  if (kind === "command" && item) {
+    form.elements.cmd.value = item.cmd;
+    form.elements.fav.checked = item.fav;
+    form.elements.boot.checked = !!item.boot;
+    form.elements.sub.value = item.sub || "";
+    form.elements.port.value = item.port || "";
   }
   form.elements.project.value = found?.project.id || projectId || state.data.projects[0].id;
-  $("cmdTitle").textContent = t(id ? "editCommand" : "newCommand");
-  $("delBtn").hidden = !id;
+  $("cmdTitle").textContent = t(!id ? "newItem" : kind === "request" ? "editRequest" : "editCommand");
+  $("delBtn").hidden = !id || kind !== "command";
+  showKind(kind);
   $("cmdDialog").showModal();
 }
+$("cmdForm").onchange = e => {
+  if (e.target.name !== "kind") return;
+  showKind(e.target.value);
+};
 $("cmdForm").onsubmit = e => {
   const fields = e.target.elements;
-  const data = {
-    name: fields.name.value.trim(), cmd: fields.cmd.value.trim(), shell: fields.shell.value, fav: fields.fav.checked,
-    sub: fields.sub.value.trim().replace(/^[\\/]+|[\\/]+$/g, "").replaceAll("/", "\\"), port: Number(fields.port.value) || null,
-  };
+  const kind = fields.kind.value || "command";
+  const list = kind === "request" ? "requests" : "commands";
+  const data = kind === "request"
+    ? { name: fields.name.value.trim(), method: fields.method.value, url: fields.url.value.trim() }
+    : {
+      name: fields.name.value.trim(), cmd: fields.cmd.value.trim(), shell: fields.shell.value, fav: fields.fav.checked, boot: fields.boot.checked,
+      sub: fields.sub.value.trim().replace(/^[\\/]+|[\\/]+$/g, "").replaceAll("/", "\\"), port: Number(fields.port.value) || null,
+    };
   const target = state.data.projects.find(p => p.id === fields.project.value);
+  target.open = true;
   if (editingCommand) {
     const { item, project } = findItem(editingCommand);
+    const tab = tabOf(item.id);
+    if (kind === "request" && tab && (item.method !== data.method || item.url !== data.url)) cancelWait(tab);
     Object.assign(item, data);
-    delete tabOf(item.id)?.draft;
+    delete tab?.draft;
     if (project !== target) {
       item.folder = null;
-      project.commands.splice(project.commands.indexOf(item), 1);
-      target.commands.push(item);
+      delete item.pos;
+      project[list].splice(project[list].indexOf(item), 1);
+      target[list].push(item);
     }
-  } else {
-    target.commands.push({ id: uid(), ...data, folder: null });
+    return save();
   }
-  target.open = true;
+  const item = { id: uid(), ...data, ...(kind === "request" ? { headers: "", body: "" } : {}), folder: null };
+  target[list].push(item);
   save();
+  if (kind === "request") openItem(item.id);
 };
 function editProject(id) {
   const form = $("projForm");
@@ -206,6 +340,7 @@ Object.assign(actions, {
     if (error) return notify(t(error));
     forgetChanges(); /* a pending save would write the old data over the imported one */
     $("setDialog").close();
+    state.data.projects.forEach(cancelStart);
     for (const tab of tabs) {
       delete tab.draft;
       if (tab.kind === "request") cancelWait(tab); /* it must not send the imported request */
@@ -217,6 +352,7 @@ Object.assign(actions, {
   },
   removeProject: () => {
     if (!confirm(t("confirmProject"))) return;
+    cancelStart(editingProject);
     state.data.projects.splice(state.data.projects.indexOf(editingProject), 1);
     $("projDialog").close();
     save(); /* render() closes the tabs of the removed items */
@@ -224,7 +360,7 @@ Object.assign(actions, {
   delete: () => {
     if (!confirm(t("confirmCommand"))) return;
     const { item, project } = findItem(editingCommand);
-    project.commands.splice(project.commands.indexOf(item), 1);
+    removeItem(project, item);
     $("cmdDialog").close();
     save();
   },

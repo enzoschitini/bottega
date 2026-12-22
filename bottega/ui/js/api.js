@@ -8,7 +8,7 @@ const apiReady = new Promise(resolve => {
     bridgeObjects = objects;
     const call = (object, name) => (...args) => new Promise(done => objects[object][name](...args, done));
     const parsed = (object, name) => (...args) => call(object, name)(...args).then(text => text ? JSON.parse(text) : null);
-    const { terminal, store, http, windowApi } = objects;
+    const { terminal, store, http, project, windowApi } = objects;
     Object.assign(api, {
       terminal: {
         start: call("terminal", "start"), /* (sid, shell, cwd, command, cols, rows) -> "" | error code */
@@ -16,6 +16,8 @@ const apiReady = new Promise(resolve => {
         resize: call("terminal", "resize"),
         kill: call("terminal", "kill"),
         shells: parsed("terminal", "shells"), /* -> string[] */
+        portHolder: parsed("terminal", "portHolder"), /* (port) -> {pid, name, sid} | null */
+        stats: parsed("terminal", "stats"), /* -> {sid: {cpu, mem}} */
         output: terminal.output, /* connect((sid, data) => …) */
         exited: terminal.exited, /* connect((sid, code) => …) */
       },
@@ -36,6 +38,11 @@ const apiReady = new Promise(resolve => {
         response: { connect: fn => http.response.connect((rid, text) => fn(rid, JSON.parse(text))) },
         portReady: http.portReady, /* connect((rid, ok) => …) */
       },
+      project: {
+        detect: parsed("project", "detect"), /* (path) -> [{name, cmd, file}] */
+        readRepo: parsed("project", "readRepo"), /* (path) -> {commands, requests} | null */
+        writeRepo: call("project", "writeRepo"), /* (path, text) -> "" | error code */
+      },
       windowApi: {
         ...Object.fromEntries(["minimize", "close", "toggleMaximize", "startDrag", "startResize", "quit", "flushed"]
           .map(name => [name, call("windowApi", name)])),
@@ -49,7 +56,7 @@ const apiReady = new Promise(resolve => {
   if (!window.qt) return connect(createMockBridge());
   if (!window.QWebChannel) return bridgeFailed();
   new QWebChannel(qt.webChannelTransport, channel => {
-    const missing = ["terminal", "store", "http", "windowApi"].some(name => !channel.objects[name]);
+    const missing = ["terminal", "store", "http", "project", "windowApi"].some(name => !channel.objects[name]);
     if (missing) return bridgeFailed();
     connect(channel.objects);
   });

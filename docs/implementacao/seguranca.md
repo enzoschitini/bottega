@@ -17,9 +17,12 @@ Vale para todos os agentes e para todas as tarefas. Em caso de conflito com outr
 2. Nenhum comando é executado sozinho: nem ao abrir o app, nem ao importar um arquivo, nem ao abrir uma aba. Sempre há um clique em ▶ ou um Enter.
 3. A interface só carrega arquivos do próprio app. Navegação, janelas novas e recursos remotos são bloqueados.
 4. Parar um comando encerra apenas os processos que ele criou (Job Object do Windows).
-5. O app grava somente na pasta `data/` ao lado dele (no desenvolvimento, `data/` na raiz do projeto) e nos arquivos que o usuário escolher ao exportar. Segredos ficam em `data/secrets.dat`, cifrados com DPAPI. O perfil do QtWebEngine não grava fora de `data/`.
+5. O app grava somente na pasta `data/` ao lado dele (no desenvolvimento, `data/` na raiz do projeto) e nos arquivos que o usuário escolher ao exportar. A única exceção é o `bottega.json`, gravado na pasta de um projeto quando o usuário clica em salvar no repositório. Segredos ficam em `data/secrets.dat`, cifrados com DPAPI. O perfil do QtWebEngine não grava fora de `data/`.
 6. Sem inicialização automática, serviço, alteração de `PATH` ou associação de arquivos.
 7. Distribuição portátil: uma pasta (e um `.zip`) sem instalador. Apagar a pasta remove o app; nada é escrito no registro nem no menu Iniciar.
+8. Porta ocupada: o app só encerra comandos que ele mesmo iniciou. De outros programas, mostra nome e PID e não toca.
+9. Detectar comandos e ler o `bottega.json` apenas leem arquivos da pasta do projeto; o que entra é mostrado antes e nada é executado.
+10. Caderno de erros, relatório para IA e `bottega.json` mascaram segredos. A máscara é por padrões e pode falhar: revisar antes de compartilhar.
 
 ## O que o isolamento não cobre
 - Os comandos que o usuário salva rodam no Windows real, com as permissões dele. É a função do app. Um comando destrutivo continua destrutivo.

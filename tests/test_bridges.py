@@ -7,7 +7,7 @@ from bottega import web
 
 
 def test_bridges_registered(js):
-    assert js("Object.keys(api).sort()") == ["http", "store", "terminal", "windowApi"]
+    assert js("Object.keys(api).sort()") == ["http", "project", "store", "terminal", "windowApi"]
 
 
 def test_store_load_returns_empty_data(js):

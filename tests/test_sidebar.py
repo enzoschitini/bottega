@@ -29,9 +29,10 @@ def add_command(js, name):
 
 DRAG = """(() => {
   const find = label => [...document.querySelectorAll('#tree .row')]
-    .find(row => row.querySelector('.label')?.textContent === label);
+    .find(row => row.querySelector('.label span, .label')?.textContent === label);
   const source = find(SOURCE), target = find(TARGET), dataTransfer = new DataTransfer();
-  const fire = (node, type) => node.dispatchEvent(new DragEvent(type, {dataTransfer, bubbles: true, cancelable: true}));
+  const box = target.getBoundingClientRect(), clientY = box.top + box.height / 2;
+  const fire = (node, type) => node.dispatchEvent(new DragEvent(type, {dataTransfer, clientY, bubbles: true, cancelable: true}));
   fire(source, 'dragstart'); fire(target, 'dragover'); fire(target, 'drop'); fire(source, 'dragend');
 })()"""
 
@@ -49,13 +50,17 @@ def two_commands(js):
     return js
 
 
+NEW_FOLDER = """document.querySelector('#tree .row.project .i-more').click();
+    [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'New folder').click()"""
+
+
 def stored(data_dir):
     return json.loads((data_dir / "data.json").read_text(encoding="utf-8"))
 
 
 def test_project_command_and_folder_persist(two_commands, reload, data_dir):
     js = two_commands
-    js("document.querySelector('#tree [data-new-folder=commands]').click()")
+    js(NEW_FOLDER)
     js("""const input = document.querySelector('#tree input'); input.value = 'Servers';
           input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))""")
     reload()
@@ -73,18 +78,22 @@ def test_dragging_a_command_onto_another_creates_a_folder(two_commands, reload):
     assert js("state.data.projects[0].commands.map(c => c.folder)") == [folder, folder]
     reload()
     assert js("state.data.projects[0].commands.map(c => c.folder)") == [folder, folder]
-    drag(js, "one", "Commands")
+    drag(js, "one", "P")
     assert js("state.data.projects[0].commands.map(c => c.folder)") == [None, folder]
 
 
-def test_folder_delete_keeps_items(two_commands, reload):
+def test_folder_delete_removes_its_items_after_asking(two_commands, reload):
     js = two_commands
     drag(js, "one", "two")
-    js("""[...document.querySelectorAll('#tree .row.group .act')].at(-1).click()""")
-    reload()
-    assert js("state.data.projects[0].folders") == []
+    js("renaming = null; render(); window.confirm = () => false")
+    delete = """document.querySelector('#tree .row.group .i-more').click();
+        document.querySelector('.menu button.danger').click()"""
+    js(delete)
     assert js("state.data.projects[0].commands.length") == 2
-    assert js("state.data.projects[0].commands.every(c => c.folder === null)") is True
+    js("window.confirm = () => true")
+    js(delete)
+    reload()
+    assert js("[state.data.projects[0].folders, state.data.projects[0].commands]") == [[], []]
 
 
 def test_removing_a_project_closes_its_tabs(two_commands):

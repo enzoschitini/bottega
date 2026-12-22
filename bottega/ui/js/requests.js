@@ -177,6 +177,7 @@ function showResponse(tab, box, project) {
     const failure = el("div", { className: "empty res-head" }, el("span", { className: "err-text", textContent: message }));
     if (server) failure.append(el("button", { className: "solid", textContent: t("runResend", { x: server.name }),
       onclick: () => runAndResend(tab, server.id, answer.port) }));
+    failure.append(button(t("copyAi"), () => showReport(report(tab)), server ? "quiet" : "solid"));
     return box.replaceChildren(failure);
   }
   const reason = { 201: t("created"), 401: t("unauthorized") }[answer.status] ?? answer.reason ?? "";
@@ -194,6 +195,7 @@ function showResponse(tab, box, project) {
     }
   }
   head.append(el("div", { className: "seg" }, ...segment(tab, "view", [["body", t("response")], ["headers", t("headers")]])));
+  if (tab.state === "fail") head.append(button(t("copyAi"), () => showReport(report(tab)), "solid"));
   box.replaceChildren(head, el("pre", { textContent: shown }));
 }
 
@@ -211,6 +213,7 @@ function answered(tab, response) {
   delete tab.waitingFor;
   tab.response = response;
   tab.state = response.status < 400 ? "done" : "fail";
+  if (tab.state === "fail") recordFailure(tab);
   render();
 }
 const waitingTab = rid => tabs.find(tab => tab.kind === "request" && tab.rid === rid);

@@ -50,7 +50,7 @@ def test_store_load_returns_empty_data(js):
 
 ## Tarefa 0.3: Dividir o protótipo
 
-**Fonte:** `prototipo/bottega.html`
+**Fonte:** `prototipo/bottega-v1.html`
 **Cria:** `ui/css/app.css`, arquivos vazios `ui/css/{terminal,sidebar,requests,settings}.css`, `ui/js/{state,tabs,main,i18n,sidebar,terminal,requests,settings}.js`, `ui/logo.svg`, `tests/test_ui_base.py`
 
 Regras da migração:

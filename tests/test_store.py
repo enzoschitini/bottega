@@ -215,17 +215,15 @@ def test_duplicate_project_and_item_across_projects_are_refused(tmp_path):
         Store(tmp_path).save(data)
 
 
-@pytest.mark.parametrize("folder", ["gone", "f2"])
-def test_reference_to_a_missing_or_wrong_folder_becomes_null(tmp_path, folder):
+def test_reference_to_a_missing_folder_becomes_null(tmp_path):
     data = data_named("x")
     project = data["projects"][0]
-    project["folders"].append({"id": "f2", "kind": "requests", "name": "", "open": True})
-    project["commands"][0]["folder"] = folder
-    project["requests"][0]["folder"] = "f1"  # a folder of commands
+    project["commands"][0]["folder"] = "gone"
+    project["requests"][0]["folder"] = "f1"  # one folder holds both kinds
     source = tmp_path / "in.json"
     source.write_text(json.dumps(data), encoding="utf-8")
     loaded = Store(tmp_path / "data").import_(source)["projects"][0]
-    assert loaded["commands"][0]["folder"] is None and loaded["requests"][0]["folder"] is None
+    assert loaded["commands"][0]["folder"] is None and loaded["requests"][0]["folder"] == "f1"
 
 
 def test_save_does_not_change_the_argument(tmp_path):

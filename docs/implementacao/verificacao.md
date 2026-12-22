@@ -27,7 +27,7 @@ Como ler a coluna "Como": **teste** = `uv run pytest`; **exe** = o executável g
 | 2.4 Tempo limite de 30 s na requisição | ok | teste, código |
 | 2.5 Visual, barra de endereço, abas, favoritos, barra lateral | **falta comparar com o protótipo na tela** | à mão |
 | 2.5 Três botões, janela sem moldura, arrastar e redimensionar | lógica ok; **falta na tela real** | teste, à mão |
-| 2.5 Cursor próprio, tema claro e escuro | CSS presente; tema ok; **falta ver** | código, teste, à mão |
+| 2.5 Ponteiro do Windows (o cursor próprio saiu na V10), tema claro e escuro | CSS presente; tema ok; **falta ver** | código, teste, à mão |
 | 2.5 Busca `Ctrl+K` e atalhos com prioridade sobre o terminal | ok | teste |
 | 2.6 Idioma, tema, terminal padrão, tamanho, ao fechar | ok | teste |
 | 2.6 Amarelo vai para a bandeja; Git Bash só se instalado | ok (ícone na bandeja **falta ver**) | teste, à mão |
@@ -72,7 +72,7 @@ O script recusa recompilar se existir `dist/Bottega/data`, para não apagar dado
 ## Para testar à mão
 1. Arrastar a janela, redimensionar pelas bordas, maximizar e restaurar, Alt+F4.
 2. Bandeja: ícone, dica com a contagem, "Abrir" e "Sair e encerrar tudo"; abrir o app de novo traz a janela.
-3. Aparência nos temas escuro e claro, comparada com `prototipo/bottega.html`; cursor próprio.
+3. Aparência nos temas escuro e claro, comparada com `prototipo/bottega-v1.html`; cursor próprio.
 4. Terminal: digitar, `vim`, `git log`, copiar e colar.
 5. Arrastar comandos com o mouse; escolher pasta; exportar e importar pelos diálogos.
 6. O `.zip` extraído em outra máquina sem Python (SmartScreen pode avisar: o executável não é assinado).

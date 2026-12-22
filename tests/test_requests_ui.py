@@ -153,7 +153,7 @@ def test_no_offer_without_a_command_on_that_port(js):
     click(js, ".send")
     wait_response(js)
     assert str(port) in find(js, ".res .err-text")
-    assert find(js, ".res button.solid") is None
+    assert find(js, ".res button.solid") == "Copy error for AI"  # no offer to run anything
 
 
 # The terminal front is developed apart: a stand-in for startProcess is enough here.

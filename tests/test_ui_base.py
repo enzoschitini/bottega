@@ -79,8 +79,8 @@ def test_tabs_of_deleted_items_are_closed(seeded):
 
 def test_favorites_and_home(seeded):
     assert seeded("document.querySelector('#favs .fav button').textContent") == "Lister"
-    assert seeded("document.querySelector('#home .cards code').textContent") == "dir"
-    seeded("document.querySelector('#home .cards button').click()")
+    assert seeded("document.querySelector('#home tbody code').textContent") == "dir"
+    seeded("document.querySelector('#favs .fav button').click()")
     assert seeded("[tabs[0].id, tabs[0].state]") == ["c", "idle"]
 
 
@@ -139,8 +139,9 @@ def test_new_project_and_command_through_the_dialogs(js):
 
 def test_folders_in_the_sidebar(seeded):
     seeded("window.confirm = () => true")
-    seeded("document.querySelector('#tree [data-new-folder=commands]').click()")
-    assert seeded("state.data.projects[0].folders[0].kind") == "commands"
+    seeded("document.querySelector('#tree .row.project .i-more').click()")
+    seeded("[...document.querySelectorAll('.menu button')].find(b => b.textContent === 'New folder').click()")
+    assert seeded("state.data.projects[0].folders[0].name") == "New folder"
     assert seeded("document.activeElement.closest('#tree') !== null") is True
 
 

@@ -13,7 +13,7 @@ const TEXT = {
   "stop": ["Stop (Ctrl+C)", "Ferma (Ctrl+C)", "Parar (Ctrl+C)"],
   "restart": ["Restart", "Riavvia", "Reiniciar"],
   "theme": ["Light or dark theme", "Tema chiaro o scuro", "Tema claro ou escuro"],
-  "newSession": ["New clean session (Ctrl+Shift+T)", "Nuova sessione pulita (Ctrl+Shift+T)", "Nova sessão limpa (Ctrl+Shift+T)"],
+  "newSession": ["New terminal (Ctrl+T)", "Nuovo terminale (Ctrl+T)", "Novo terminal (Ctrl+T)"],
   "home": ["Home", "Pagina iniziale", "Página inicial"],
   "projects": ["Projects", "Progetti", "Projetos"],
   "newProject": ["New project", "Nuovo progetto", "Novo projeto"],

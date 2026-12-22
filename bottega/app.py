@@ -8,7 +8,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
-from bottega.bridges import Context, http, store, terminal, window
+from bottega.bridges import Context, http, project, store, terminal, window
 from bottega.paths import default_data_dir
 from bottega.web import START_URL, locked_down_view, register_scheme
 from bottega.window import single_instance
@@ -23,7 +23,7 @@ def prepare_environment() -> None:
 
 
 # Name on the channel -> module with the factory. Order matters: see bottega.bridges.
-BRIDGES = {"terminal": terminal, "store": store, "http": http, "windowApi": window}
+BRIDGES = {"terminal": terminal, "store": store, "http": http, "project": project, "windowApi": window}
 
 
 def create_view(data_dir: str) -> QWebEngineView:

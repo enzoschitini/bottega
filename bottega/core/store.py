@@ -21,7 +21,7 @@ _SETTINGS = {
 
 _PROJECT = {"id": str, "name": str, "path": str, "base": str}
 _ITEMS = {
-    "folders": {"id": str, "kind": str, "name": str},
+    "folders": {"id": str, "name": str},
     "commands": {"id": str, "name": str, "cmd": str, "shell": str},
     "requests": {"id": str, "name": str, "method": str, "url": str, "headers": str, "body": str},
 }
@@ -90,9 +90,15 @@ def _validate(data) -> dict:
             for item in project[section]:
                 _check(item, fields)
                 unique(item)
+        errors = project.get("errors", [])
+        _require(isinstance(errors, list) and all(isinstance(entry, dict) for entry in errors))
+        folders = {folder["id"] for folder in project["folders"]}
+        for folder in project["folders"]:
+            _require(isinstance(folder.get("pos"), int | float | None))
         for section in ("commands", "requests"):
-            folders = {folder["id"] for folder in project["folders"] if folder["kind"] == section}
             for item in project[section]:
+                _require(isinstance(item.get("pos"), int | float | None))
+                _require(isinstance(item.get("boot"), bool | None))
                 _require(isinstance(item.get("folder"), str | None))
                 _require(isinstance(item.get("sub"), str | None))
                 _require(isinstance(item.get("port"), int | float | None))
@@ -152,7 +158,12 @@ class Store:
         own = path.parent.resolve() == self.data_dir.resolve()
         if own and path.name.lower().startswith(("data.json", "secrets.dat")):
             raise OSError("this file belongs to the application")
-        atomic_write(path, _encode(self.secrets.strip(self.load()[0])))
+        data = self.secrets.strip(self.load()[0])
+        # What happened on this computer stays here: it may quote output of the user's programs.
+        data.pop("metrics", None)
+        for project in data["projects"]:
+            project.pop("errors", None)
+        atomic_write(path, _encode(data))
 
     def import_(self, path: Path) -> dict:
         """Replace the data with the file's; ``ValueError`` (and no change) if it is invalid."""

@@ -6,16 +6,6 @@ function renderFavs() {
     playButton("play", item))));
   if (!favs.length) $("favs").append(el("span", { className: "hint", textContent: t("pinHint") }));
 }
-function renderHome() {
-  $("home").replaceChildren(
-    el("img", { className: "logo", src: "logo.svg", alt: "Bottega" }),
-    el("h1", { textContent: "Bottega" }),
-    el("div", { className: "cards" },
-      el("h2", { textContent: t("favorites") }),
-      ...allCommands().filter(x => x.item.fav).map(({ item, project }) => el("button", { onclick: () => openItem(item.id) },
-        el("strong", { textContent: item.name }), project.name, el("code", { textContent: item.cmd })))));
-}
-
 function search() {
   $("q").value = "";
   results();
@@ -45,7 +35,7 @@ Object.assign(actions, {
   back: () => step(past, future),
   fwd: () => step(future, past),
   stop: () => stopTab(),
-  restart: () => { if (active) restartCommand(active); },
+  restart: () => refreshTab(),
   new: () => newSession(),
   home: () => go(null),
   search,
@@ -65,18 +55,26 @@ document.addEventListener("click", e => {
   if (button) actions[button.dataset.do](button);
 });
 
-/* app shortcuts have priority over the terminal: they are taken in the capture phase */
+/* App shortcuts have priority over the terminal: they are taken in the capture phase. */
+/* the keys of a browser, for the tabs */
+const TAB_KEYS = {
+  t: () => actions.new(),
+  w: () => { if (active) closeTab(active); },
+  r: () => refreshTab(),
+};
 window.addEventListener("keydown", e => {
-  if (!e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
-  const key = e.key.toLowerCase(), tab = currentTab();
-  const run = key === "k" ? actions.search
+  if (!e.ctrlKey || e.altKey || e.metaKey) return;
+  const key = e.key.toLowerCase(), tab = currentTab(), dialog = document.querySelector("dialog[open]");
+  const tabKey = TAB_KEYS[key];
+  const run = tabKey ? () => { if (!e.repeat && !dialog) tabKey(); }
+    : dialog ? null
+    : key === "k" ? actions.search
     : key === "b" ? actions.side
     : key === "," ? actions.settings
-    : key === "t" && e.shiftKey ? actions.new
     : key === "enter" && tab?.kind === "request" ? () => views.request.submit?.(tab, tab.element)
     : null;
   if (!run) return;
-  e.preventDefault();
+  e.preventDefault(); /* even with a dialog open, the page must never reload or close */
   e.stopPropagation();
   run();
 }, true);

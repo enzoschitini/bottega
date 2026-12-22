@@ -1,1 +1,61 @@
-/* Styles of the sidebar front; app.css holds the shared ones. */
+/* The list of each project, the menu, and the tabs grouped by project. app.css holds the shared styles. */
+aside { width: 280px; }
+.tree { padding: 6px 10px 16px; }
+.tree .block + .block { margin-top: 14px; }
+.tree .row { position: relative; height: auto; min-height: 32px; gap: 6px; margin: 0; padding: 3px 4px; border-radius: 8px; }
+.tree .row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tree .row.on { background: color-mix(in srgb, #4a8cff 16%, transparent); }
+.tree .row.on::before { content: ""; position: absolute; left: -10px; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.tree .project { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.tree .project .label { flex: 1; flex-direction: row; align-items: center; gap: 10px; color: var(--text); }
+.tree .project .label::after { content: ""; flex: 1; min-width: 8px; height: 1px; background: var(--line); }
+.tree .count { font-size: 11.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 4px; }
+.tree .row:hover .count, .tree .row:focus-within .count { display: none; }
+.tree .chev { width: 12px; flex: none; text-align: center; font-size: 10px; color: var(--muted); transition: transform .12s; }
+.tree .open > .chev { transform: rotate(90deg); }
+.tree .lead { width: 30px; flex: none; display: grid; place-items: center; }
+.tree .lead .method { width: auto; font-size: 9.5px; }
+.tree .label { display: flex; flex-direction: column; line-height: 1.3; }
+.tree .label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree small { font-size: 11.5px; color: var(--muted); }
+.tree .item.fail small { color: var(--err); }
+.tree .dot { width: 8px; height: 8px; border: 0; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.tree .dot.run { width: 10px; height: 10px; background: none; border: 2.5px solid var(--ok); }
+.tree .dot.fail { background: var(--err); }
+.tree .folder-icon { display: grid; color: var(--muted); }
+.tree .folder-icon svg { width: 15px; height: 15px; }
+.tree .row.inside { margin-left: 15px; width: calc(100% - 15px); padding-left: 2px; }
+.tree .inside::after { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 1px; background: var(--line); }
+.tree .act { width: 24px; height: 24px; }
+.act svg { width: 14px; height: 14px; stroke-width: 1.5; }
+.act.i-more svg { stroke-width: 2.6; }
+.act.go { color: var(--ok); }
+.act:disabled { opacity: .3; background: none; }
+.tree .row.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.tree .row.drop-after { box-shadow: 0 2px 0 var(--accent); }
+.tree .row.drop-into { outline: 2px solid var(--accent); outline-offset: -2px; background: #4a8cff26; }
+
+.menu { position: fixed; z-index: 20; min-width: 190px; padding: 5px; background: var(--side); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px #0007; }
+.menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px; }
+.menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.menu button.danger { color: var(--err); }
+
+/* tabs */
+.tabs { overflow-x: auto; }
+.tabs > .tab { min-width: 90px; }
+.group-toggle { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 99px; color: var(--muted); }
+.group-toggle:hover { background: var(--pill); color: var(--text); }
+.group-toggle[aria-pressed="true"] { background: var(--pill-on); color: var(--text); }
+.group-toggle svg { width: 15px; height: 15px; stroke-width: 1.4; }
+.set { flex: var(--n) 1 0; min-width: 0; display: flex; gap: 3px; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--hue) 16%, transparent); }
+.set.closed { flex: none; }
+.group-chip { flex: none; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, var(--hue) 48%, var(--chrome)); border: 1.5px solid var(--hue); }
+.group-chip:hover { background: color-mix(in srgb, var(--hue) 62%, var(--chrome)); }
+.group-chip small { font-weight: 500; color: var(--text); opacity: .75; }
+.set.closed .group-chip.has-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--hue) 45%, transparent); }
+.set .tab { height: 30px; background: color-mix(in srgb, var(--hue) 14%, var(--chrome)); box-shadow: none; }
+.set .tab:hover { background: color-mix(in srgb, var(--hue) 24%, var(--chrome)); }
+.set .tab.on { background: color-mix(in srgb, var(--hue) 38%, var(--chrome)); }
+.close-all { flex: none; height: 32px; padding: 0 12px; margin-left: auto; border-radius: 99px; font-size: 12.5px; white-space: nowrap; color: var(--muted); }
+.close-all:hover { background: var(--pill); color: var(--text); }

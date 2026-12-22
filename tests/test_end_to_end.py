@@ -35,7 +35,8 @@ def test_run_the_server_and_send_the_request_again(view, data_dir, tmp_path):
         f.port.value = '{port}'; $('cmdForm').requestSubmit()""")
     command_id = js("state.data.projects[0].commands[0].id")
     js(f"""state.data.projects[0].base = 'http://127.0.0.1:{port}';
-        newRequest(state.data.projects[0])""")
+        editCommand(null, state.data.projects[0].id); const f = $('cmdForm').elements; f.kind.value = 'request';
+        f.kind[1].dispatchEvent(new Event('change', {{bubbles: true}})); f.name.value = 'Hello'; $('cmdForm').requestSubmit()""")
     request_id = js("active")
     js(f"""const url = tabOf('{request_id}').element.querySelector('input.url');
         url.value = '{{{{base}}}}/hello.txt'; url.dispatchEvent(new Event('input'))""")

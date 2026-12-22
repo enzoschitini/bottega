@@ -24,6 +24,8 @@ from pathlib import Path
 
 import winpty
 
+from bottega.core import ports
+
 SHELLS: tuple[str, ...] = ("PowerShell", "CMD", "Git Bash")
 
 # The user's profile runs before the command and may change folder: go back, or run nothing.
@@ -312,6 +314,15 @@ class _Win32:
             return 0
         return found.ActiveProcesses
 
+    def job_processes(self, job) -> list[int]:
+        class List(ctypes.Structure):
+            _fields_ = [("assigned", wintypes.DWORD), ("listed", wintypes.DWORD), ("ids", ctypes.c_size_t * 512)]
+
+        found = List()
+        if not self._query_job(job, 3, ctypes.byref(found), ctypes.sizeof(found), None):
+            return []
+        return list(found.ids[:found.listed])
+
     def open_process(self, pid: int):
         return self._open(self.ACCESS, False, pid)
 
@@ -424,6 +435,7 @@ class TerminalManager:
         self._sessions: dict[str, _Session] = {}
         self._threads: dict[threading.Thread, _Session] = {}
         self._lock = threading.Lock()
+        self._samples: dict[str, tuple[float, int]] = {}  # sid -> (when, processor time)
 
     def start(self, sid: str, shell: str, cwd: str, command: str = "", cols: int = 80,
               rows: int = 24) -> None:
@@ -575,6 +587,40 @@ class TerminalManager:
             self.kill(sid)
         for thread, _ in readers:
             thread.join(timeout=2)
+
+    def pids(self, sid: str) -> list[int]:
+        """Processes of a session that has not been stopped."""
+        with self._lock:
+            session = self._sessions.get(sid)
+        if session is None or session.job is None:
+            return []
+        return win32.job_processes(session.job)
+
+    def owner_of(self, pid: int) -> str | None:
+        """The session that started this process, if any did."""
+        with self._lock:
+            sids = list(self._sessions)
+        return next((sid for sid in sids if pid in self.pids(sid)), None)
+
+    def stats(self) -> dict[str, dict]:
+        """``{sid: {cpu, mem}}`` of the running commands: percent of the computer since the last
+        call, and bytes of memory."""
+        with self._lock:
+            sids = [sid for sid, s in self._sessions.items() if s.has_command and s.running]
+        result, samples, now = {}, {}, time.monotonic()
+        for sid in sids:
+            used = [found for found in map(ports.usage, self.pids(sid)) if found]
+            if not used:
+                continue
+            spent = sum(time_ for time_, _ in used)
+            before = self._samples.get(sid)
+            cpu = 0.0
+            if before and now > before[0]:
+                cpu = max(0, spent - before[1]) / 1e7 / (now - before[0]) / (os.cpu_count() or 1) * 100
+            samples[sid] = (now, spent)
+            result[sid] = {"cpu": round(min(cpu, 100), 1), "mem": sum(memory for _, memory in used)}
+        self._samples = samples
+        return result
 
     def running_count(self) -> int:
         with self._lock:

@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bottega V3 (protótipo)</title>
+<link rel="icon" id="favicon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjUwNCIgaGVpZ2h0PSI1MDQiIHJ4PSIxMTYiIGZpbGw9IiMwYjBiMGQiIHN0cm9rZT0iIzNhM2EzZSIgc3Ryb2tlLXdpZHRoPSI4Ii8+CiAgPHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTEyIDExMikgc2NhbGUoMTIpIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNSA2djEyYTMgMyAwIDEgMCAzLTNINmEzIDMgMCAxIDAgMyAzVjZhMyAzIDAgMSAwLTMgM2gxMmEzIDMgMCAxIDAtMy0zIi8+Cjwvc3ZnPgo=">
+<style>
+:root {
+  color-scheme: dark;
+  --edge: #000;
+  --chrome: #1d1d1f;
+  --side: #232326;
+  --pill: #2a2a2d;
+  --pill-on: #404045;
+  --line: #3a3a3e;
+  --text: #e8e8ea;
+  --muted: #98989f;
+  --accent: #4a8cff;
+  --ok: #34c759;
+  --err: #ff5f57;
+  --term-bg: #17171a;
+  --term-fg: #dcdce0;
+  --term-dim: #85858d;
+  --term-ok: #5ee07f;
+  --term-err: #ff7b72;
+  --term-info: #6cb6ff;
+  --ui: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --chrome: #f6f6f7;
+  --side: #ececee;
+  --pill: #e6e6e9;
+  --pill-on: #ffffff;
+  --line: #d2d2d7;
+  --edge: #d2d2d7;
+  --text: #1d1d1f;
+  --muted: #66666d;
+  --accent: #0a66d6;
+  --ok: #1f9d45;
+  --err: #d93a30;
+  --term-bg: #ffffff;
+  --term-fg: #1d1d1f;
+  --term-dim: #6e6e76;
+  --term-ok: #137a35;
+  --term-err: #c0271c;
+  --term-info: #0a62c9;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--chrome); color: var(--text); font: 13.5px/1.4 var(--ui); }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+button:disabled { cursor: default; opacity: .35; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+[hidden] { display: none !important; }
+
+#app { display: flex; flex-direction: column; height: 100%; background: var(--chrome); }
+
+/* barra de título */
+.toolbar { display: grid; grid-template-columns: 1fr minmax(240px, 640px) 1fr; gap: 16px; align-items: center; padding: 10px 14px 6px; }
+.group { display: flex; align-items: center; gap: 10px; }
+.group.end { justify-content: flex-end; }
+.lights { display: flex; gap: 8px; margin-right: 8px; }
+.lights button { width: 13px; height: 13px; border-radius: 50%; }
+.capsule { display: flex; background: var(--pill); border: 1px solid var(--line); border-radius: 99px; padding: 1px 4px; }
+.icon { height: 28px; min-width: 32px; border-radius: 99px; display: inline-grid; place-items: center; }
+.icon:hover:not(:disabled) { background: var(--pill-on); }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.address { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 14px; background: var(--pill); border: 1px solid var(--line); border-radius: 99px; }
+.address .cmdline { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: 12.5px; }
+.address .cwd { color: var(--muted); }
+.address.running::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 30%; background: var(--accent); animation: scan 1.8s ease-in-out infinite; }
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+/* abas */
+.tabs { display: flex; gap: 6px; padding: 4px 10px; min-height: 40px; }
+.tab { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px; height: 32px; border-radius: 99px; background: var(--pill); cursor: pointer; }
+.tab.on { background: var(--pill-on); box-shadow: 0 0 0 1px var(--line); }
+.tab .name { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab .x { width: 20px; height: 20px; border-radius: 50%; color: var(--muted); flex: none; }
+.tab .x:hover { background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
+
+.favs { display: flex; gap: 4px; padding: 2px 14px 7px; overflow-x: auto; border-bottom: 1px solid var(--edge); min-height: 36px; }
+.favs button { white-space: nowrap; padding: 3px 10px; border-radius: 6px; display: flex; align-items: center; gap: 7px; }
+.favs button:hover { background: var(--pill); }
+.fav { display: flex; align-items: center; border-radius: 6px; }
+.fav:hover { background: var(--pill); }
+.fav .play { visibility: hidden; padding: 3px 7px; }
+.fav:hover .play, .fav:focus-within .play { visibility: visible; }
+.play { color: var(--ok); }
+.row .act.play { color: var(--ok); }
+.favs .hint { color: var(--muted); padding: 3px 4px; white-space: nowrap; }
+
+.main { flex: 1; display: flex; min-height: 0; }
+
+/* sidebar */
+aside { width: 258px; flex: none; display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--edge); }
+.closed aside { display: none; }
+.tree { flex: 1; overflow-y: auto; padding: 8px; }
+.row { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 4px 0 8px; border-radius: 7px; cursor: pointer; }
+.row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.row.on { background: #4a8cff33; }
+.row .label { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.folder { font-weight: 600; margin-top: 6px; }
+.row.cmd { padding-left: 30px; }
+.chev { width: 12px; flex: none; color: var(--muted); transition: transform .15s; }
+.open > .chev { transform: rotate(90deg); }
+.act { display: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); flex: none; place-items: center; }
+.row:hover .act, .row:focus-within .act { display: inline-grid; }
+.act:hover { background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
+.dot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1px solid var(--muted); }
+.dot.run { background: var(--ok); border-color: var(--ok); }
+.dot.fail { background: var(--err); border-color: var(--err); }
+.side-foot { display: flex; justify-content: space-between; padding: 8px; border-top: 1px solid var(--line); }
+.side-foot button { padding: 5px 6px; border-radius: 7px; white-space: nowrap; font-size: 12.5px; }
+.side-foot button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+/* conteúdo */
+section.view { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--term-bg); color: var(--term-fg); }
+.term { flex: 1; overflow-y: auto; padding: 14px 18px; font: var(--term-size, 13px)/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; cursor: text; }
+.term .dim { color: var(--term-dim); }
+.term .ok { color: var(--term-ok); }
+.term .err { color: var(--term-err); }
+.term .info { color: var(--term-info); }
+.prompt { display: flex; gap: 8px; }
+.prompt span { color: var(--term-info); white-space: nowrap; }
+.prompt input { flex: 1; min-width: 80px; background: none; border: 0; outline: 0; font: inherit; color: var(--term-fg); }
+.status { display: flex; justify-content: space-between; gap: 12px; padding: 5px 14px; font-size: 12px; color: var(--muted); background: var(--side); border-top: 1px solid var(--edge); }
+
+/* requisições */
+.row.sub { padding-left: 22px; height: 24px; font-size: 12px; color: var(--muted); cursor: default; }
+.row.sub .act { display: inline-grid; }
+.method { flex: none; width: 34px; font: 600 10px var(--mono); color: var(--term-info); }
+.method.POST { color: var(--term-ok); }
+.method.DELETE { color: var(--term-err); }
+.api { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.api input, .api select, .api textarea { background: var(--term-bg); color: var(--term-fg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: 12.5px var(--mono); }
+.req { padding: 12px 18px 0; display: flex; flex-direction: column; gap: 8px; }
+.line { display: flex; gap: 8px; align-items: center; }
+.line .grow { flex: 1; min-width: 0; }
+.api .line .title { font: 600 15px var(--ui); border-color: transparent; padding-left: 0; }
+.send, .solid { padding: 6px 16px; border-radius: 8px; background: #1f6feb; color: #fff; white-space: nowrap; }
+.quiet { padding: 4px 10px; border-radius: 7px; color: var(--muted); }
+.quiet:hover { color: var(--term-fg); }
+.seg { display: flex; gap: 2px; align-items: center; }
+.seg button { padding: 4px 12px; border-radius: 7px; color: var(--muted); }
+.seg button.on { background: color-mix(in srgb, var(--term-fg) 10%, transparent); color: var(--term-fg); }
+.req textarea { width: 100%; height: 104px; resize: vertical; }
+.res { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 10px; border-top: 1px solid var(--line); }
+.res-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 18px; }
+.res-head .seg { margin-left: auto; }
+.res pre { flex: 1; overflow: auto; padding: 0 18px 14px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; }
+.res .empty { padding: 4px 18px; color: var(--term-dim); }
+.res .empty button { margin-top: 10px; }
+.ok-text { color: var(--term-ok); font-weight: 600; }
+.err-text { color: var(--term-err); font-weight: 600; }
+
+/* pastas e arrastar */
+.row.group { padding-left: 28px; }
+.row.cmd.inside { padding-left: 48px; }
+.row.drop { outline: 2px solid var(--accent); outline-offset: -2px; background: #4a8cff26; }
+.row.dragging { opacity: .4; }
+.folder-icon { flex: none; color: var(--muted); }
+.row input { flex: 1; min-width: 0; padding: 2px 6px; background: var(--chrome); color: var(--text); border: 1px solid var(--accent); border-radius: 5px; outline: 0; }
+
+/* página inicial */
+.home { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 9vh 24px 40px; }
+.logo { width: 96px; height: 96px; margin-bottom: 8px; }
+.home h1 { font: 600 40px/1.2 "Palatino Linotype", Palatino, Georgia, serif; margin: 6px 0 30px; }
+.cards { width: min(620px, 100%); }
+.cards h2 { font-size: 15px; margin: 0 0 8px; }
+.cards button { display: flex; gap: 12px; align-items: baseline; width: 100%; padding: 10px 12px; border-top: 1px solid color-mix(in srgb, var(--term-fg) 13%, transparent); text-align: left; }
+.cards button:hover { background: color-mix(in srgb, var(--term-fg) 6%, transparent); }
+.cards code { font: 12.5px var(--mono); color: var(--term-dim); margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* diálogos */
+dialog { margin: 12vh auto auto; width: min(460px, 92vw); background: var(--side); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: 0 24px 70px #000a; }
+dialog::backdrop { background: #0008; }
+dialog h2 { font-size: 16px; margin-bottom: 12px; }
+dialog label { display: block; margin-bottom: 10px; color: var(--muted); }
+dialog input, dialog select { display: block; width: 100%; margin-top: 4px; padding: 7px 10px; background: var(--chrome); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+dialog .mono { font-family: var(--mono); }
+dialog label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+dialog label.check input { width: auto; margin: 0; }
+.buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.buttons button { padding: 6px 14px; border-radius: 8px; background: var(--pill-on); }
+.buttons .primary { background: #1f6feb; color: #fff; }
+.buttons .danger { margin-right: auto; background: none; color: var(--err); }
+#results { max-height: 300px; overflow-y: auto; margin-top: 8px; }
+#results .row { height: 34px; }
+#results code { font: 12px var(--mono); color: var(--muted); }
+
+/* bandeja */
+.tray { position: fixed; right: 16px; bottom: 16px; width: 280px; background: var(--side); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.tray strong { display: block; margin-bottom: 4px; }
+.tray p { color: var(--muted); margin-bottom: 10px; }
+.tray .buttons { margin-top: 0; }
+
+@media (max-width: 760px) {
+  .toolbar { grid-template-columns: auto 1fr auto; gap: 8px; }
+  .lights, .nav { display: none; }
+  aside { position: absolute; z-index: 2; bottom: 0; top: 124px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+/* cursor próprio; campos de texto mantêm o cursor de digitação */
+*, *::before, *::after { cursor: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOSIgaGVpZ2h0PSIxOSIgdmlld0JveD0iMCAwIDI4IDI4IiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNCA0TDIzIDExTDE1IDE0LjUwMEwxMS41MDAgMjNaIiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1vcGFjaXR5PSIuNDUiIHN0cm9rZS13aWR0aD0iMyIvPjxwYXRoIGQ9Ik00IDRMMjMgMTFMMTUgMTQuNTAwTDExLjUwMCAyM1oiIGZpbGw9IiMxZDFkMWYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUwMCIvPjwvc3ZnPg==") 3 3, default !important; }
+input:not([type="checkbox"]), textarea, .term { cursor: text !important; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="toolbar">
+      <div class="group">
+        <div class="lights">
+          <button style="background:#ff5f57" data-do="close" data-tt="close"></button>
+          <button style="background:#febc2e" data-do="hide" data-tt="minimize"></button>
+          <button style="background:#28c840" data-do="full" data-tt="fullscreen"></button>
+        </div>
+        <div class="capsule"><button class="icon" data-do="side" data-tt="sidebar"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2.5"/><path d="M6 3v10"/></svg></button></div>
+        <div class="capsule nav">
+          <button class="icon" id="back" data-do="back" data-tt="back"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button>
+          <button class="icon" id="fwd" data-do="fwd" data-tt="forward"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>
+        </div>
+      </div>
+      <div class="address" id="address">
+        <button class="icon" data-do="search" data-tt="searchCmd">⌘</button>
+        <div class="cmdline" id="cmdline"></div>
+        <button class="icon" id="stop" data-do="stop" data-tt="stop"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg></button>
+        <button class="icon" id="restart" data-do="restart" data-tt="restart"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></svg></button>
+      </div>
+      <div class="group end">
+        <div class="capsule">
+          <button class="icon" data-do="theme" data-tt="theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg></button>
+          <button class="icon" data-do="new" data-tt="newSession"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+          <button class="icon" data-do="home" data-tt="home"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="favs" id="favs"></div>
+  </header>
+
+  <div class="main">
+    <aside>
+      <nav class="tree" id="tree" data-tt="projects"></nav>
+      <div class="side-foot">
+        <button data-do="project" data-t="newProject"></button>
+        <button data-do="command" data-t="newCommand"></button>
+        <button data-do="settings" data-tt="settings"><svg viewBox="0 0 16 16"><path d="M2 4.5h7M12 4.5h2M2 11.500h2M7 11.500h7"/><circle cx="10.500" cy="4.500" r="1.700"/><circle cx="5.500" cy="11.500" r="1.700"/></svg></button>
+      </div>
+    </aside>
+    <section class="view">
+      <div class="home" id="home"></div>
+      <div class="term" id="term" role="log"></div>
+      <div class="api" id="api"></div>
+      <div class="status"><span id="statusL"></span><span id="statusR"></span></div>
+    </section>
+  </div>
+</div>
+
+<div class="tray" id="tray" hidden>
+  <strong id="trayTitle"></strong>
+  <p id="trayText"></p>
+  <div class="buttons">
+    <button data-do="quit" id="quitBtn" class="danger" data-t="quit"></button>
+    <button data-do="show" class="primary" data-t="openApp"></button>
+  </div>
+</div>
+
+<dialog id="cmdDialog">
+  <form method="dialog" id="cmdForm">
+    <h2 id="cmdTitle"></h2>
+    <label><span data-t="name"></span><input name="name" required data-tp="namePh"></label>
+    <label><span data-t="command"></span><input name="cmd" class="mono" required placeholder="uv run uvicorn app.main:app --reload"></label>
+    <label><span data-t="subfolder"></span><input name="sub" class="mono" placeholder="backend"></label>
+    <label><span data-t="port"></span><input name="port" type="number" min="1" max="65535" placeholder="8000"></label>
+    <label><span data-t="project"></span><select name="project"></select></label>
+    <label><span data-t="terminal"></span><select name="shell"><option>PowerShell</option><option>CMD</option><option>Git Bash</option></select></label>
+    <label class="check"><input type="checkbox" name="fav"><span data-t="pin"></span></label>
+    <div class="buttons">
+      <button type="button" class="danger" data-do="delete" id="delBtn" data-t="delete"></button>
+      <button type="button" data-do="cancel" data-t="cancel"></button>
+      <button class="primary" data-t="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="projDialog">
+  <form method="dialog" id="projForm">
+    <h2 id="projTitle"></h2>
+    <label><span data-t="name"></span><input name="name" required placeholder="my-project"></label>
+    <label><span data-t="folderPath"></span><input name="path" class="mono" required placeholder="C:\repos\my-project"></label>
+    <div class="buttons">
+      <button type="button" class="danger" data-do="removeProject" id="delProject" data-t="removeProject"></button>
+      <button type="button" data-do="cancel" data-t="cancel"></button>
+      <button class="primary" id="projSave"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="searchDialog">
+  <input id="q" data-tp="searchPh" data-tt="searchPh" autocomplete="off">
+  <div id="results"></div>
+</dialog>
+
+<dialog id="setDialog">
+  <form method="dialog" id="setForm">
+    <h2 data-t="settings"></h2>
+    <label><span data-t="language"></span><select name="lang"><option value="en">English</option><option value="it">Italiano</option><option value="pt">Português</option></select></label>
+    <label><span data-t="appearance"></span><select name="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
+    <label><span data-t="defaultShell"></span><select name="shell"><option>PowerShell</option><option>CMD</option><option>Git Bash</option></select></label>
+    <label><span data-t="fontSize"></span><select name="size"><option value="12">12</option><option value="13">13</option><option value="15">15</option><option value="17">17</option></select></label>
+    <label><span data-t="onClose"></span><select name="onClose"><option value="tray" data-t="toTray"></option><option value="quit" data-t="toQuit"></option></select></label>
+    <div class="buttons"><button class="primary" data-t="done"></button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+/* textos da interface: [inglês, italiano, português] */
+const TEXT = {"close":["Close","Chiudi","Fechar"],"minimize":["Minimize","Riduci a icona","Minimizar"],"fullscreen":["Full screen","Schermo intero","Tela cheia"],"sidebar":["Sidebar (Ctrl+B)","Barra laterale (Ctrl+B)","Barra lateral (Ctrl+B)"],"back":["Previous session","Sessione precedente","Sessão anterior"],"forward":["Next session","Sessione successiva","Próxima sessão"],"searchCmd":["Search (Ctrl+K)","Cerca (Ctrl+K)","Buscar (Ctrl+K)"],"stop":["Stop (Ctrl+C)","Ferma (Ctrl+C)","Parar (Ctrl+C)"],"restart":["Restart","Riavvia","Reiniciar"],"theme":["Light or dark theme","Tema chiaro o scuro","Tema claro ou escuro"],"newSession":["New clean session (Ctrl+Shift+T)","Nuova sessione pulita (Ctrl+Shift+T)","Nova sessão limpa (Ctrl+Shift+T)"],"home":["Home","Pagina iniziale","Página inicial"],"projects":["Projects","Progetti","Projetos"],"newProject":["New project","Nuovo progetto","Novo projeto"],"newCommand":["New command","Nuovo comando","Novo comando"],"editCommand":["Edit command","Modifica comando","Editar comando"],"settings":["Settings","Impostazioni","Configurações"],"name":["Name","Nome","Nome"],"namePh":["Start the API","Avvia l'API","Subir a API"],"command":["Command","Comando","Comando"],"project":["Project","Progetto","Projeto"],"terminal":["Terminal","Terminale","Terminal"],"pin":["Pin to the favorites bar","Fissa nella barra dei preferiti","Fixar na barra de favoritos"],"delete":["Delete","Elimina","Excluir"],"cancel":["Cancel","Annulla","Cancelar"],"save":["Save command","Salva comando","Salvar comando"],"folderPath":["Folder on this computer","Cartella sul computer","Pasta no computador"],"createProject":["Create project","Crea progetto","Criar projeto"],"searchPh":["Search commands and requests","Cerca comandi e richieste","Buscar comandos e requisições"],"noResults":["Nothing matches that text.","Nessun risultato per questo testo.","Nada encontrado com esse texto."],"inTray":["Bottega is in the tray","Bottega è nell'area di notifica","Bottega está na bandeja"],"wasClosed":["Bottega was closed","Bottega è stato chiuso","Bottega foi fechado"],"allStopped":["All commands were stopped.","Tutti i comandi sono stati fermati.","Todos os comandos foram encerrados."],"quit":["Quit and stop all","Esci e ferma tutto","Sair e encerrar tudo"],"openApp":["Open","Apri","Abrir"],"oneRunning":["1 command is still running.","1 comando è ancora in esecuzione.","1 comando continua rodando."],"manyRunning":["{n} commands are still running.","{n} comandi sono ancora in esecuzione.","{n} comandos continuam rodando."],"noneRunning":["No commands running.","Nessun comando in esecuzione.","Nenhum comando rodando."],"loading":["running","in esecuzione","rodando"],"failed":["failed","fallito","falhou"],"stopped":["stopped","fermo","parado"],"favorites":["Favorites","Preferiti","Favoritos"],"pinHint":["Pin a command to see it here.","Fissa un comando per vederlo qui.","Fixe um comando para ele aparecer aqui."],"searchHint":["Ctrl+K to search","Ctrl+K per cercare","Ctrl+K para buscar"],"stRun":["Running","In esecuzione","Rodando"],"stDone":["Finished","Terminato","Encerrado"],"stFail":["Failed","Fallito","Falhou"],"stIdle":["Ready","Pronto","Pronto"],"noSession":["No open session","Nessuna sessione aperta","Nenhuma sessão aberta"],"running":["{n} running","{n} in esecuzione","{n} rodando"],"exited":["process exited with code {n}","processo terminato con codice {n}","processo encerrado com código {n}"],"interrupted":["process interrupted","processo interrotto","processo interrompido"],"session":["Session {n}","Sessione {n}","Sessão {n}"],"simulated":["{shell} (simulated). Try: dir, python --version, help, cls","{shell} (simulato). Prova: dir, python --version, help, cls","{shell} (simulado). Experimente: dir, python --version, help, cls"],"fakeHelp":["This terminal is fake: it is here to test the screen design.","Questo terminale è finto: serve a provare il disegno della schermata.","Este terminal é de mentira: serve para testar o desenho da tela."],"notSimulated":["{x}: command not simulated","{x}: comando non simulato","{x}: comando não simulado"],"typeCommand":["Type a command","Scrivi un comando","Digite um comando"],"newFolder":["New folder","Nuova cartella","Nova pasta"],"folderName":["Folder name","Nome della cartella","Nome da pasta"],"renameFolder":["Rename folder","Rinomina cartella","Renomear pasta"],"deleteFolder":["Delete folder (items stay in the section)","Elimina cartella (gli elementi restano nella sezione)","Excluir pasta (os itens continuam na seção)"],"edit":["Edit","Modifica","Editar"],"commands":["Commands","Comandi","Comandos"],"requests":["Requests","Richieste","Requisições"],"newRequest":["New request","Nuova richiesta","Nova requisição"],"method":["Method","Metodo","Método"],"urlLabel":["URL or curl command","URL o comando curl","URL ou comando curl"],"urlPh":["URL, or paste a curl here","URL, o incolla qui un curl","URL, ou cole um curl aqui"],"baseValue":["Value of base","Valore di base","Valor de base"],"requestName":["Request name","Nome della richiesta","Nome da requisição"],"send":["Send","Invia","Enviar"],"headers":["Headers","Intestazioni","Cabeçalhos"],"body":["Body","Corpo","Corpo"],"response":["Response","Risposta","Resposta"],"curlLabel":["curl command","Comando curl","Comando curl"],"copy":["Copy","Copia","Copiar"],"copied":["Copied","Copiato","Copiado"],"sending":["Sending…","Invio in corso…","Enviando…"],"sendHint":["Send the request to see the response.","Invia la richiesta per vedere la risposta.","Envie a requisição para ver a resposta."],"nothingOn":["Nothing answered on port {n}.","Nessuna risposta sulla porta {n}.","Nada respondeu na porta {n}."],"runResend":["Run \"{x}\" and send again","Esegui \"{x}\" e invia di nuovo","Rodar \"{x}\" e reenviar"],"created":["Created","Creato","Criado"],"unauthorized":["Unauthorized","Non autorizzato","Não autorizado"],"noAnswer":["No response","Nessuna risposta","Sem resposta"],"notSent":["Not sent","Non inviata","Não enviada"],"confirmRequest":["Delete this request? This cannot be undone.","Eliminare questa richiesta? Non si può annullare.","Excluir esta requisição? Não dá para desfazer."],"confirmCommand":["Delete this command? This cannot be undone.","Eliminare questo comando? Non si può annullare.","Excluir este comando? Não dá para desfazer."],"language":["Language","Lingua","Idioma"],"appearance":["Theme","Tema","Tema"],"dark":["Dark","Scuro","Escuro"],"light":["Light","Chiaro","Claro"],"defaultShell":["Default terminal","Terminale predefinito","Terminal padrão"],"fontSize":["Terminal text size","Dimensione del testo del terminale","Tamanho do texto do terminal"],"onClose":["When the window is closed","Quando si chiude la finestra","Ao fechar a janela"],"toTray":["Keep commands running in the tray","Lascia i comandi in esecuzione nell'area di notifica","Manter os comandos rodando na bandeja"],"toQuit":["Quit and stop everything","Esci e ferma tutto","Sair e encerrar tudo"],"done":["Done","Fatto","Concluir"],"run":["Run","Esegui","Rodar"],"editProject":["Edit project","Modifica progetto","Editar projeto"],"removeProject":["Remove project","Rimuovi progetto","Remover projeto"],"saveChanges":["Save changes","Salva modifiche","Salvar alterações"],"confirmProject":["Remove this project from Bottega? Its commands, requests and folders will be deleted. Files on your computer are not touched.","Rimuovere questo progetto da Bottega? Comandi, richieste e cartelle verranno eliminati. I file sul computer non vengono toccati.","Remover este projeto do Bottega? Comandos, requisições e pastas serão excluídos. Os arquivos no computador não são tocados."],"subfolder":["Subfolder (optional)","Sottocartella (facoltativa)","Subpasta (opcional)"],"port":["Port (optional, for servers)","Porta (facoltativa, per i server)","Porta (opcional, para servidores)"],"enterRun":["press Enter to run","premi Invio per eseguire","Enter para executar"]};
+const LANGS = ["en", "it", "pt"];
+const settings = { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "tray" };
+try { Object.assign(settings, JSON.parse(localStorage.getItem("bottega-v3.settings"))); } catch {}
+const t = (key, vars = {}) => TEXT[key][Math.max(0, LANGS.indexOf(settings.lang))].replace(/\{(\w+)\}/g, (_, v) => vars[v]);
+function applySettings() {
+  const root = document.documentElement;
+  root.lang = settings.lang === "pt" ? "pt-BR" : settings.lang;
+  root.dataset.theme = settings.theme;
+  root.style.setProperty("--term-size", settings.size + "px");
+  for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
+  for (const n of document.querySelectorAll("[data-tt]")) n.title = n.ariaLabel = t(n.dataset.tt);
+  for (const n of document.querySelectorAll("[data-tp]")) n.placeholder = t(n.dataset.tp);
+  try { localStorage.setItem("bottega-v3.settings", JSON.stringify(settings)); } catch {}
+}
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+}
+
+/* dados de exemplo: saída simulada, nada é executado */
+const server = port => [["dim", "loading dependencies…"], ["info", "INFO:     Will watch for changes"], ["ok", `INFO:     Uvicorn running on http://127.0.0.1:${port}`], ["", "INFO:     Application startup complete."]];
+let seq = 0;
+const command = (name, cmd, out, o = {}) => ({ id: "c" + ++seq, name, cmd, out, shell: "PowerShell", fav: false, keep: false, fail: false, ...o });
+const projects = [
+  { id: "p1", name: "online-store", path: "C:\\repos\\online-store", open: true, commands: [
+    command("Start the API", "uv run uvicorn app.main:app --reload", server(8000), { keep: true, fav: true, port: 8000, boot: true }),
+    command("Run the worker", "uv run python -m app.worker", [["ok", "worker ready, waiting for jobs"]], { keep: true, boot: true }),
+    command("Start the web app", "npm run dev", [["ok", "VITE ready, local: http://localhost:5173/"]], { keep: true, port: 5173, boot: true }),
+    command("Run the tests", "uv run pytest -q", [["", "........................F..."], ["", "def test_token_expired(client):"], ["", ">       assert response.status_code == 401"], ["err", "E       assert 200 == 401"], ["dim", "DATABASE_URL=postgresql://app:hunter2@localhost:5432/store"], ["err", "FAILED tests/test_auth.py::test_token_expired - assert 200 == 401"], ["err", "1 failed, 27 passed in 4.81s"]], { fail: true, fav: true }),
+    command("Migrate the database", "uv run alembic upgrade head", [["info", "Running upgrade 3f1a -> 9bc2, add index"], ["ok", "Database up to date."]]),
+  ]},
+  { id: "p2", name: "company-blog", path: "C:\\repos\\company-blog", open: true, commands: [
+    command("Serve the site", "uv run python -m http.server 8080", [["ok", "Serving HTTP on 0.0.0.0 port 8080 (http://localhost:8080/) …"]], { keep: true, fav: true, port: 8080, boot: true }),
+    command("Build the pages", "uv run python build.py", [["", "Reading 42 posts…"], ["ok", "58 pages built in 2.4s"]]),
+  ]},
+  { id: "p3", name: "mobile-app", path: "C:\\repos\\mobile-app", open: false, commands: [
+    command("Start the app", "npx expo start", [["ok", "Metro waiting on port 8081"]], { keep: true, shell: "CMD" }),
+  ]},
+];
+
+/* requisições de exemplo */
+const request = (name, method, url, o = {}) => ({ id: "r" + ++seq, name, method, url, headers: "", body: "", status: 200, reply: { message: "simulated response" }, auth: false, ...o });
+projects.forEach(p => { p.requests = []; p.base = "http://127.0.0.1:8000"; });
+projects[0].requests.push(
+  request("List users", "GET", "{{base}}/users", { reply: [{ id: 1, name: "Ada" }, { id: 2, name: "Alan" }] }),
+  request("Create user", "POST", "{{base}}/users", { status: 201, headers: "Content-Type: application/json", body: '{\n  "name": "Grace"\n}', reply: { id: 3, name: "Grace" } }),
+  request("My profile", "GET", "{{base}}/me", { auth: true, reply: { id: 1, name: "Ada" } }),
+);
+projects[1].requests.push(request("Latest post", "GET", "{{base}}/posts/latest", { reply: { id: 42, title: "Hello, world" } }));
+
+const allRequests = () => projects.flatMap(p => p.requests.map(r => ({ r, p })));
+const findReq = id => allRequests().find(x => x.r.id === id);
+const resolve = (r, p) => r.url.replaceAll("{{base}}", p.base);
+const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
+const headerLines = r => r.headers.split("\n").map(h => h.trim()).filter(Boolean);
+function toCurl(r, p) {
+  return [`curl -X ${r.method} ${quote(resolve(r, p))}`, ...headerLines(r).map(h => `-H ${quote(h)}`), ...(r.body ? [`-d ${quote(r.body)}`] : [])].join(" \\\n  ");
+}
+/* colar um comando curl no campo da URL preenche a requisição */
+function fromCurl(text) {
+  const words = [...text.replace(/[\\^`]\r?\n/g, " ").matchAll(/'([^']*)'|"((?:\\.|[^"\\])*)"|(\S+)/g)]
+    .map(m => m[1] ?? m[2]?.replace(/\\(["\\])/g, "$1") ?? m[3]);
+  const out = { method: "", url: "", headers: [], body: "" };
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i];
+    if (w === "-X" || w === "--request") out.method = words[++i];
+    else if (w === "-H" || w === "--header") out.headers.push(words[++i]);
+    else if (["-d", "--data", "--data-raw", "--data-binary"].includes(w)) out.body = words[++i];
+    else if (w === "--url") out.url = words[++i];
+    else if (/^(https?:\/\/|localhost|\{\{)/.test(w)) out.url = w;
+  }
+  return { method: (out.method || (out.body ? "POST" : "GET")).toUpperCase(), url: out.url, headers: out.headers.join("\n"), body: out.body || "" };
+}
+
+function openReq(id) {
+  if (!session(id)) tabs.push({ id, req: true, state: "idle", lines: [], res: null, pane: "headers", view: "body" });
+  go(id);
+}
+function send(id = active) {
+  const tab = session(id), { r, p } = findReq(id);
+  clearTimeout(tab.timer);
+  tab.state = "run";
+  tab.res = null;
+  tab.timer = setTimeout(() => {
+    const url = resolve(r, p);
+    const local = url.match(/\/\/(?:localhost|127\.0\.0\.1):(\d+)/);
+    const port = local ? Number(local[1]) : null;
+    const up = !port || running().some(t => !t.free && find(t.id).c.port === port);
+    if (!up) {
+      tab.state = "fail";
+      tab.res = { port, server: p.commands.find(c => c.port === port) };
+    } else {
+      const denied = r.auth && !/^authorization:/im.test(r.headers);
+      const status = denied ? 401 : r.status;
+      const body = JSON.stringify(denied ? { detail: "Missing Authorization header" } : r.reply, null, 2);
+      tab.state = status < 400 ? "done" : "fail";
+      tab.res = { status, body, ms: 18 + body.length % 40, size: new Blob([body]).size };
+    }
+    render();
+  }, 450);
+  render();
+}
+function newRequest(p) {
+  const r = request(t("newRequest"), "GET", "{{base}}/");
+  p.requests.push(r);
+  p.open = true;
+  openReq(r.id);
+}
+
+function renderRequest(tab) {
+  const box = $("api"), { r, p } = findReq(tab.id);
+  if (box.dataset.tab !== tab.id) {
+    box.dataset.tab = tab.id;
+    const field = (tag, key, props) => el(tag, { ...props, value: r[key], oninput: e => { r[key] = e.target.value; render(); } });
+    const method = el("select", { ariaLabel: t("method") }, ...["GET", "POST", "PUT", "PATCH", "DELETE"].map(m => el("option", { textContent: m })));
+    method.value = r.method;
+    method.onchange = () => { r.method = method.value; render(); };
+    const url = field("input", "url", { className: "grow", ariaLabel: t("urlLabel"), placeholder: t("urlPh"), spellcheck: false });
+    url.onpaste = e => {
+      const text = e.clipboardData.getData("text").trim();
+      if (!/^curl(\.exe)?\s/.test(text)) return;
+      e.preventDefault();
+      Object.assign(r, fromCurl(text));
+      box.dataset.tab = "";
+      render();
+    };
+    url.onkeydown = e => { if (e.key === "Enter") send(r.id); };
+    const base = el("input", { className: "grow", value: p.base, ariaLabel: t("baseValue"), spellcheck: false, oninput: e => { p.base = e.target.value; render(); } });
+    box.replaceChildren(
+      el("div", { className: "req" },
+        el("div", { className: "line" }, field("input", "name", { className: "grow title", ariaLabel: t("requestName") }),
+          el("button", { className: "quiet", textContent: t("delete"), onclick: () => {
+            if (!confirm(t("confirmRequest"))) return;
+            closeTab(r.id);
+            p.requests.splice(p.requests.indexOf(r), 1);
+            render();
+          } })),
+        el("div", { className: "line" }, method, url, el("button", { className: "send", textContent: t("send"), title: "Ctrl+Enter", onclick: () => send(r.id) })),
+        el("div", { className: "line" }, el("span", { className: "quiet", textContent: "{{base}} =" }), base),
+        el("div", { className: "seg", id: "reqSeg" }),
+        field("textarea", "headers", { id: "headers", ariaLabel: t("headers"), placeholder: "Authorization: Bearer my-token", spellcheck: false }),
+        field("textarea", "body", { id: "body", ariaLabel: t("body"), placeholder: '{ "key": "value" }', spellcheck: false }),
+        el("textarea", { id: "curl", readOnly: true, ariaLabel: t("curlLabel") })),
+      el("div", { className: "res", id: "res" }));
+  }
+  const seg = (items, on, pick) => items.map(([key, label]) => el("button", { textContent: label, className: key === on ? "on" : "", onclick: () => { pick(key); render(); } }));
+  $("reqSeg").replaceChildren(...seg([["headers", t("headers")], ["body", t("body")], ["curl", "cURL"]], tab.pane, k => tab.pane = k));
+  if (tab.pane === "curl") $("reqSeg").append(el("button", { textContent: t("copy"), onclick: e => { navigator.clipboard?.writeText($("curl").value); e.target.textContent = t("copied"); } }));
+  for (const key of ["headers", "body", "curl"]) $(key).hidden = tab.pane !== key;
+  $("curl").value = toCurl(r, p);
+
+  const res = tab.res;
+  if (!res) return $("res").replaceChildren(el("p", { className: "empty res-head", textContent: t(tab.state === "run" ? "sending" : "sendHint") }));
+  if (res.port) {
+    const box2 = el("div", { className: "empty res-head" }, el("span", { className: "err-text", textContent: t("nothingOn", { n: res.port }) }));
+    if (res.server) box2.append(el("button", { className: "solid", textContent: t("runResend", { x: res.server.name }), onclick: () => {
+      const id = r.id;
+      restart(res.server.id);
+      setTimeout(() => { if (session(id)) { go(id); send(id); } }, 1800);
+    } }));
+    return $("res").replaceChildren(box2);
+  }
+  const headers = `content-type: application/json\ncontent-length: ${res.size}\nserver: uvicorn`;
+  $("res").replaceChildren(
+    el("div", { className: "res-head" },
+      el("span", { className: res.status < 400 ? "ok-text" : "err-text", textContent: `${res.status} ${({ 200: "OK", 201: t("created"), 401: t("unauthorized") })[res.status] || ""}` }),
+      el("span", { textContent: res.ms + " ms" }),
+      el("span", { textContent: res.size + " bytes" }),
+      el("div", { className: "seg" }, ...seg([["body", t("response")], ["headers", t("headers")]], tab.view, k => tab.view = k))),
+    el("pre", { textContent: tab.view === "body" ? res.body : headers }));
+}
+
+let tabs = [], active = null, past = [], future = [], editing = null;
+const allCommands = () => projects.flatMap(p => p.commands.map(c => ({ c, p })));
+const find = id => allCommands().find(x => x.c.id === id);
+const session = id => tabs.find(t => t.id === id);
+const current = () => session(active);
+const running = () => tabs.filter(t => t.state === "run" && !t.req);
+
+function go(id, remember = true) {
+  if (id === active) return render();
+  if (remember) { past.push(active); future = []; }
+  active = id;
+  render();
+}
+function step(from, to) {
+  while (from.length) {
+    const id = from.pop();
+    if (id === null || session(id)) { to.push(active); return go(id, false); }
+  }
+}
+
+function start(tab, text) {
+  clearTimeout(tab.timer);
+  const { c, p } = find(tab.id);
+  text ??= c.cmd;
+  /* um comando alterado no prompt roda só desta vez, sem mudar o salvo */
+  const saved = text === c.cmd;
+  delete tab.draft;
+  tab.state = "run";
+  tab.lines.push(["", `${promptOf({ shell: c.shell, cwd: cwdOf(p, c) })} ${text}`]);
+  const listening = saved && c.port && !c.out.some(([, line]) => line.includes(String(c.port)));
+  const queue = listening ? [["ok", `Listening on http://127.0.0.1:${c.port} (simulated)`]] : saved ? [...c.out] : [["ok", "command ran (simulated output)"]];
+  const tick = () => {
+    if (queue.length) tab.lines.push(queue.shift());
+    let finished = false;
+    if (queue.length) tab.timer = setTimeout(tick, 420);
+    else if (!(saved && (c.keep || c.port))) {
+      const failed = saved && c.fail;
+      finished = true;
+      tab.state = failed ? "fail" : "done";
+      tab.lines.push([failed ? "err" : "dim", t("exited", { n: failed ? 1 : 0 })]);
+    }
+    render();
+    if (finished && tab.id === active && document.activeElement === document.body) focusPrompt();
+  };
+  tab.timer = setTimeout(tick, 300);
+  render();
+}
+const cwdOf = (p, c) => c.sub ? `${p.path.replace(/\\+$/, "")}\\${c.sub}` : p.path;
+const focusPrompt = () => $("term").querySelector("input")?.focus();
+/* clicar num comando só abre o terminal, com o comando pronto no prompt */
+function open(id) {
+  if (!session(id)) tabs.push({ id, lines: [], state: "idle" });
+  go(id);
+  focusPrompt();
+}
+/* o play abre e executa */
+function run(id) {
+  open(id);
+  const tab = session(id);
+  if (tab.state !== "run") start(tab);
+}
+function stop(tab = current()) {
+  if (!tab || tab.req || tab.state !== "run") return;
+  clearTimeout(tab.timer);
+  tab.state = "done";
+  tab.lines.push(["err", "^C"], ["dim", t("interrupted")]);
+  render();
+}
+function restart(id = active) {
+  const tab = session(id);
+  if (tab?.req || findReq(id)) return send(id);
+  if (!tab) return run(id);
+  if (tab.free) return;
+  stop(tab);
+  tab.lines = [];
+  go(id);
+  start(tab);
+}
+let free = 0;
+function newSession() {
+  const project = projects.find(p => [...p.commands, ...p.requests].some(c => c.id === active)) || projects[0];
+  const tab = { id: "s" + ++free, free: true, n: free, shell: settings.shell, cwd: project ? project.path : "C:\\", state: "idle",
+    lines: [["dim", t("simulated", { shell: settings.shell })]] };
+  tabs.push(tab);
+  go(tab.id);
+  $("term").querySelector("input")?.focus();
+}
+const promptOf = tab => tab.shell === "Git Bash" ? `${tab.cwd} $` : tab.shell === "CMD" ? `${tab.cwd}>` : `PS ${tab.cwd}>`;
+function type(tab, text) {
+  const answers = {
+    dir: "app/   tests/   pyproject.toml   README.md",
+    "python --version": "Python 3.15.2",
+    help: t("fakeHelp"),
+  };
+  tab.lines.push(["", `${promptOf(tab)} ${text}`]);
+  if (text === "cls") tab.lines = [];
+  else if (text) tab.lines.push(answers[text] ? ["", answers[text]] : ["err", t("notSimulated", { x: text })]);
+  render();
+  $("term").querySelector("input")?.focus();
+}
+function closeTab(id) {
+  const i = tabs.findIndex(t => t.id === id);
+  clearTimeout(tabs[i].timer);
+  tabs.splice(i, 1);
+  if (active === id) active = (tabs[i] || tabs[i - 1])?.id ?? null;
+  render();
+}
+
+function dot(id) {
+  const state = session(id)?.state;
+  return el("span", { className: "dot" + (state === "run" ? " run" : state === "fail" ? " fail" : ""), title: t(state === "run" ? "loading" : state === "fail" ? "failed" : "stopped") });
+}
+function action(label, title, fn) {
+  return el("button", { className: "act", title, ariaLabel: title, textContent: label, onclick: e => { e.stopPropagation(); fn(); } });
+}
+function row(className, onclick, ...kids) {
+  const node = el("div", { className: "row " + className, tabIndex: 0, onclick }, ...kids);
+  node.onkeydown = e => { if (e.key === "Enter" && e.target === node) onclick(); };
+  return node;
+}
+
+/* pastas: um nível, dentro de Comandos ou de Requisições, por projeto */
+projects.forEach(p => p.folders = []);
+let drag = null, renaming = null, folderSeq = 0;
+
+function newFolder(p, kind) {
+  const folder = { id: "f" + ++folderSeq, kind, name: t("newFolder"), open: true };
+  p.folders.push(folder);
+  p.open = true;
+  renaming = folder.id;
+  return folder;
+}
+/* aceita soltar só itens do mesmo projeto e da mesma seção */
+function droppable(node, p, kind, onDrop, self) {
+  const accepts = () => drag && drag.p === p && drag.kind === kind && drag.item !== self;
+  node.ondragover = e => { if (accepts()) { e.preventDefault(); node.classList.add("drop"); } };
+  node.ondragleave = e => { if (!node.contains(e.relatedTarget)) node.classList.remove("drop"); };
+  node.ondrop = e => {
+    if (!accepts()) return;
+    e.preventDefault();
+    const { item } = drag;
+    drag = null;
+    onDrop(item);
+    render();
+  };
+  return node;
+}
+function playButton(className, id) {
+  return el("button", { className, textContent: "▶", title: t("run"), ariaLabel: t("run") + ": " + find(id).c.name, onclick: e => { e.stopPropagation(); run(id); } });
+}
+function itemRow(p, kind, item) {
+  const inside = item.folder ? " inside" : "";
+  const className = "cmd" + inside + (item.id === active ? " on" : "");
+  const node = kind === "commands"
+    ? row(className, () => open(item.id),
+        dot(item.id),
+        el("span", { className: "label", textContent: item.name, title: item.cmd }),
+        session(item.id)?.state === "run" ? action("↻", t("restart"), () => restart(item.id)) : playButton("act play", item.id),
+        action("✎", t("edit"), () => editCommand(item.id)))
+    : row(className, () => openReq(item.id),
+        el("span", { className: "method " + item.method, textContent: item.method === "DELETE" ? "DEL" : item.method }),
+        el("span", { className: "label", textContent: item.name, title: item.url }));
+  node.draggable = true;
+  node.ondragstart = e => {
+    drag = { p, kind, item };
+    e.dataTransfer.setData("text/plain", item.name);
+    e.dataTransfer.effectAllowed = "move";
+    node.classList.add("dragging");
+  };
+  node.ondragend = () => { drag = null; render(); };
+  return droppable(node, p, kind, dragged => {
+    /* soltar um item sobre outro cria uma pasta com os dois */
+    if (!item.folder) item.folder = newFolder(p, kind).id;
+    dragged.folder = item.folder;
+  }, item);
+}
+function folderRow(p, folder) {
+  const commit = save => {
+    if (renaming !== folder.id) return;
+    const name = $("tree").querySelector("input").value.trim();
+    if (save && name) folder.name = name;
+    renaming = null;
+    render();
+  };
+  let label = el("span", { className: "label", textContent: folder.name, title: folder.name });
+  if (renaming === folder.id) {
+    label = el("input", { value: folder.name, ariaLabel: t("folderName"), onclick: e => e.stopPropagation(), onblur: () => commit(true) });
+    label.onkeydown = e => {
+      if (e.key === "Enter") commit(true);
+      if (e.key === "Escape") commit(false);
+    };
+  }
+  const node = row("group" + (folder.open ? " open" : ""), () => { folder.open = !folder.open; render(); },
+    el("span", { className: "chev", textContent: "▸" }),
+    el("span", { className: "folder-icon", innerHTML: '<svg viewBox="0 0 16 16"><path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H13A1.5 1.5 0 0 1 14.500 6v5.500A1.500 1.500 0 0 1 13 13H3a1.500 1.500 0 0 1-1.500-1.500z"/></svg>' }),
+    label,
+    action("✎", t("renameFolder"), () => { renaming = folder.id; render(); }),
+    action("✕", t("deleteFolder"), () => {
+      p[folder.kind].forEach(i => { if (i.folder === folder.id) i.folder = null; });
+      p.folders.splice(p.folders.indexOf(folder), 1);
+      render();
+    }));
+  return droppable(node, p, folder.kind, dragged => { dragged.folder = folder.id; folder.open = true; });
+}
+function section(p, kind, title, addLabel, add) {
+  const head = row("sub", () => {},
+    el("span", { className: "label", textContent: title }),
+    el("button", { className: "act", title: t("newFolder"), ariaLabel: t("newFolder") + ": " + title, innerHTML: '<svg viewBox="0 0 16 16"><path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H13A1.5 1.5 0 0 1 14.500 6v5.500A1.500 1.500 0 0 1 13 13H3a1.500 1.500 0 0 1-1.500-1.500zM8 7v4M6 9h4"/></svg>',
+      onclick: e => { e.stopPropagation(); newFolder(p, kind); render(); } }),
+    action("+", addLabel, add));
+  /* soltar no título da seção tira o item da pasta */
+  droppable(head, p, kind, dragged => dragged.folder = null);
+  return [head,
+    ...p.folders.filter(f => f.kind === kind).flatMap(f => [folderRow(p, f),
+      ...(f.open ? p[kind].filter(i => i.folder === f.id).map(i => itemRow(p, kind, i)) : [])]),
+    ...p[kind].filter(i => !i.folder).map(i => itemRow(p, kind, i))];
+}
+function renderTree() {
+  /* não redesenhar no meio de um arraste ou enquanto se digita um nome */
+  const typing = renaming && document.activeElement?.closest("#tree") && document.activeElement.tagName === "INPUT";
+  if (drag || typing) return;
+  $("tree").replaceChildren(...projects.flatMap(p => [
+    row("folder" + (p.open ? " open" : ""), () => { p.open = !p.open; render(); },
+      el("span", { className: "chev", textContent: "▸" }),
+      el("span", { className: "label", textContent: p.name, title: p.path }),
+      action("✎", t("editProject"), () => editProject(p))),
+    ...(p.open ? [
+      ...section(p, "commands", t("commands"), t("newCommand") + ": " + p.name, () => editCommand(null, p.id)),
+      ...section(p, "requests", t("requests"), t("newRequest") + ": " + p.name, () => newRequest(p)),
+    ] : []),
+  ]));
+  const input = $("tree").querySelector("input");
+  if (input) { input.focus(); input.select(); }
+}
+function renderTabs() {
+  $("tabs").replaceChildren(...tabs.map(s => {
+    const name = s.free ? t("session", { n: s.n }) : s.req ? findReq(s.id).r.name : find(s.id).c.name;
+    const tab = el("div", { className: "tab" + (s.id === active ? " on" : ""), role: "tab", tabIndex: 0, onclick: () => go(s.id) },
+      el("button", { className: "x", textContent: "✕", ariaLabel: t("close") + ": " + name, onclick: e => { e.stopPropagation(); closeTab(s.id); } }),
+      el("span", { className: "name", textContent: name }),
+      dot(s.id));
+    tab.onkeydown = e => { if (e.key === "Enter" && e.target === tab) go(s.id); };
+    return tab;
+  }));
+  $("tabs").hidden = !tabs.length;
+}
+function renderFavs() {
+  const favs = allCommands().filter(x => x.c.fav);
+  $("favs").replaceChildren(...favs.map(({ c }) => el("div", { className: "fav" },
+    el("button", { onclick: () => open(c.id), title: c.cmd }, dot(c.id), c.name),
+    playButton("play", c.id))));
+  if (!favs.length) $("favs").append(el("span", { className: "hint", textContent: t("pinHint") }));
+}
+function renderHome() {
+  $("home").replaceChildren(
+    el("img", { className: "logo", src: $("favicon").href, alt: "Bottega" }),
+    el("h1", { textContent: "Bottega" }),
+    el("div", { className: "cards" },
+      el("h2", { textContent: t("favorites") }),
+      ...allCommands().filter(x => x.c.fav).map(({ c, p }) => el("button", { onclick: () => open(c.id) },
+        el("strong", { textContent: c.name }), p.name, el("code", { textContent: c.cmd })))));
+}
+function renderView() {
+  const tab = current(), term = $("term");
+  $("home").hidden = !!tab;
+  term.hidden = !tab || !!tab.req;
+  $("api").hidden = !tab?.req;
+  const info = tab && !tab.free && !tab.req ? find(tab.id) : null;
+  const req = tab?.req ? findReq(tab.id) : null;
+  if (req) renderRequest(tab);
+  else if (tab) {
+    const stick = term.scrollHeight - term.scrollTop - term.clientHeight < 40 || term.dataset.tab !== tab.id;
+    const old = term.querySelector("input"), focused = old && old === document.activeElement && term.dataset.tab === tab.id;
+    term.dataset.tab = tab.id;
+    term.replaceChildren(...tab.lines.map(([cls, text]) => el("div", { className: cls, textContent: text })));
+    if (tab.free || tab.state !== "run") {
+      const input = el("input", { value: tab.draft ?? (info ? info.c.cmd : ""), spellcheck: false, ariaLabel: t("typeCommand"), oninput: e => tab.draft = e.target.value });
+      input.onkeydown = e => {
+        if (e.key !== "Enter" || e.ctrlKey) return;
+        const text = input.value.trim();
+        if (tab.free) { delete tab.draft; type(tab, text); }
+        else if (text) start(tab, text);
+      };
+      term.append(el("div", { className: "prompt" }, el("span", { textContent: promptOf(info ? { shell: info.c.shell, cwd: cwdOf(info.p, info.c) } : tab) }), input));
+      if (focused) input.focus();
+    }
+    if (stick) term.scrollTop = term.scrollHeight;
+  }
+  $("cmdline").replaceChildren(...(
+    req ? [el("span", { className: "cwd", textContent: req.r.method + " " }), resolve(req.r, req.p)]
+    : info ? [el("span", { className: "cwd", textContent: info.p.name + " " }), info.c.cmd]
+    : tab ? [el("span", { className: "cwd", textContent: tab.cwd })]
+    : [el("span", { className: "cwd", textContent: t("searchHint") })]));
+  $("address").classList.toggle("running", tab?.state === "run");
+  $("stop").disabled = !!req || tab?.state !== "run";
+  $("restart").disabled = !info && !req;
+  const label = { run: t("stRun"), done: t("stDone"), fail: t("stFail"), idle: t("stIdle") };
+  $("statusL").textContent = tab ? `${label[tab.state]}, ${info ? info.c.shell : tab.shell}${info && tab.state === "idle" ? ", " + t("enterRun") : ""}` : t("noSession");
+  if (req) $("statusL").textContent = tab.state === "run" ? t("sending") : tab.res?.status ? t("response") + " " + tab.res.status : t(tab.res ? "noAnswer" : "notSent");
+  $("statusR").textContent = t("running", { n: running().length });
+}
+function render() {
+  saveData();
+  renderTree(); renderTabs(); renderFavs(); renderHome(); renderView();
+  $("back").disabled = !past.length;
+  $("fwd").disabled = !future.length;
+}
+
+function editCommand(id, projectId) {
+  if (!projects.length) return editProject();
+  const form = $("cmdForm"), found = id ? find(id) : null;
+  editing = id;
+  form.reset();
+  form.shell.value = settings.shell;
+  form.project.replaceChildren(...projects.map(p => el("option", { value: p.id, textContent: p.name })));
+  if (found) {
+    form.elements.name.value = found.c.name;
+    form.cmd.value = found.c.cmd;
+    form.shell.value = found.c.shell;
+    form.fav.checked = found.c.fav;
+    form.elements.sub.value = found.c.sub || "";
+    form.port.value = found.c.port || "";
+  }
+  form.project.value = found?.p.id || projectId || projects[0].id;
+  $("cmdTitle").textContent = t(id ? "editCommand" : "newCommand");
+  $("delBtn").hidden = !id;
+  $("cmdDialog").showModal();
+}
+$("cmdForm").onsubmit = e => {
+  const f = e.target;
+  const data = { name: f.elements.name.value.trim(), cmd: f.cmd.value.trim(), shell: f.shell.value, fav: f.fav.checked,
+    sub: f.elements.sub.value.trim().replace(/^[\\/]+|[\\/]+$/g, "").replaceAll("/", "\\"), port: Number(f.port.value) || null };
+  const target = projects.find(p => p.id === f.project.value);
+  if (editing) {
+    const { c, p } = find(editing);
+    if (c.cmd !== data.cmd) Object.assign(c, { out: [["ok", "command ran (simulated output)"]], keep: false, fail: false });
+    Object.assign(c, data);
+    delete session(c.id)?.draft;
+    if (p !== target) { c.folder = null; p.commands.splice(p.commands.indexOf(c), 1); target.commands.push(c); }
+  } else {
+    target.commands.push(command(data.name, data.cmd, [["ok", "command ran (simulated output)"]], data));
+  }
+  target.open = true;
+  render();
+};
+let editingProject = null;
+function editProject(p) {
+  const form = $("projForm");
+  editingProject = p || null;
+  form.reset();
+  if (p) { form.elements.name.value = p.name; form.path.value = p.path; }
+  $("projTitle").textContent = t(p ? "editProject" : "newProject");
+  $("projSave").textContent = t(p ? "saveChanges" : "createProject");
+  $("delProject").hidden = !p;
+  $("projDialog").showModal();
+}
+$("projForm").onsubmit = e => {
+  const f = e.target;
+  const data = { name: f.elements.name.value.trim(), path: f.path.value.trim() };
+  if (editingProject) Object.assign(editingProject, data);
+  else projects.push({ folders: [], requests: [], commands: [], base: "http://127.0.0.1:8000", id: "p" + Date.now(), open: true, ...data });
+  render();
+};
+
+function search() {
+  $("q").value = "";
+  results();
+  $("searchDialog").showModal();
+}
+function results() {
+  const q = $("q").value.toLowerCase();
+  const hits = allCommands().filter(({ c, p }) => `${c.name} ${c.cmd} ${p.name}`.toLowerCase().includes(q));
+  $("results").replaceChildren(...hits.map(({ c, p }) => row("", () => { $("searchDialog").close(); open(c.id); },
+    dot(c.id), el("span", { className: "label", textContent: c.name }), el("code", { textContent: p.name }))));
+  const reqs = allRequests().filter(({ r, p }) => `${r.name} ${r.url} ${p.name}`.toLowerCase().includes(q));
+  $("results").append(...reqs.map(({ r, p }) => row("", () => { $("searchDialog").close(); openReq(r.id); },
+    el("span", { className: "method " + r.method, textContent: r.method }), el("span", { className: "label", textContent: r.name }), el("code", { textContent: p.name }))));
+  if (!hits.length && !reqs.length) $("results").append(el("p", { textContent: t("noResults") }));
+}
+$("q").oninput = results;
+$("q").onkeydown = e => { if (e.key === "Enter") $("results").querySelector(".row")?.click(); };
+$("searchDialog").onclick = e => { if (e.target === $("searchDialog")) $("searchDialog").close(); };
+
+const actions = {
+  side: () => $("app").classList.toggle("closed"),
+  back: () => step(past, future),
+  fwd: () => step(future, past),
+  stop: () => stop(),
+  restart: () => restart(),
+  new: newSession,
+  home: () => go(null),
+  search,
+  project: () => editProject(),
+  removeProject: () => {
+    if (!confirm(t("confirmProject"))) return;
+    const p = editingProject;
+    [...p.commands, ...p.requests].forEach(i => { if (session(i.id)) closeTab(i.id); });
+    projects.splice(projects.indexOf(p), 1);
+    $("projDialog").close();
+    render();
+  },
+  command: () => editCommand(null),
+  cancel: (button) => button.closest("dialog").close(),
+  delete: () => {
+    if (!confirm(t("confirmCommand"))) return;
+    const { c, p } = find(editing);
+    if (session(c.id)) closeTab(c.id);
+    p.commands.splice(p.commands.indexOf(c), 1);
+    $("cmdDialog").close();
+    render();
+  },
+  theme: () => {
+    settings.theme = settings.theme === "light" ? "dark" : "light";
+    applySettings();
+  },
+  settings: () => {
+    const form = $("setForm");
+    for (const key in settings) if (form.elements[key]) form.elements[key].value = settings[key];
+    $("setDialog").showModal();
+  },
+  full: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
+  hide: () => {
+    const n = running().length;
+    $("trayTitle").textContent = "⌘ " + t("inTray");
+    $("trayText").textContent = n === 1 ? t("oneRunning") : n ? t("manyRunning", { n }) : t("noneRunning");
+    $("quitBtn").hidden = false;
+    $("app").hidden = true;
+    $("tray").hidden = false;
+  },
+  close: () => settings.onClose === "quit" ? actions.quit() : actions.hide(),
+  show: () => { $("app").hidden = false; $("tray").hidden = true; render(); },
+  quit: () => {
+    tabs.forEach(s => clearTimeout(s.timer));
+    tabs = []; past = []; future = []; active = null;
+    actions.hide();
+    $("trayTitle").textContent = "⌘ " + t("wasClosed");
+    $("trayText").textContent = t("allStopped");
+    $("quitBtn").hidden = true;
+  },
+};
+$("setForm").onchange = e => {
+  settings[e.target.name] = e.target.value;
+  applySettings();
+  $("api").dataset.tab = "";
+  render();
+};
+document.addEventListener("click", e => {
+  const button = e.target.closest("[data-do]");
+  if (button) actions[button.dataset.do](button);
+});
+document.addEventListener("keydown", e => {
+  if (!e.ctrlKey || document.querySelector("dialog[open]") || $("app").hidden) return;
+  if (e.key === "Enter" && current()?.req) return send();
+  const key = e.key.toLowerCase();
+  if (key === "k") { e.preventDefault(); search(); }
+  else if (key === "b") { e.preventDefault(); actions.side(); }
+  else if (key === ",") { e.preventDefault(); actions.settings(); }
+  else if (key === "t" && e.shiftKey) { e.preventDefault(); newSession(); }
+  else if (key === "c" && !String(getSelection())) stop();
+});
+
+/* projetos, comandos, requisições e pastas ficam salvos no navegador */
+function saveData() {
+  try { localStorage.setItem("bottega-v3.data", JSON.stringify({ projects, seq, folderSeq })); } catch {}
+}
+function loadData() {
+  try {
+    const data = JSON.parse(localStorage.getItem("bottega-v3.data"));
+    if (!Array.isArray(data?.projects)) return;
+    projects.splice(0, projects.length, ...data.projects);
+    ({ seq, folderSeq } = data);
+  } catch {}
+}
+
+$("term").addEventListener("click", () => { if (!String(getSelection())) focusPrompt(); });
+loadData();
+applySettings();
+render();
+</script>
+<style>
+/* V3: recursos novos, todos simulados */
+.v3-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 18px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--err) 10%, var(--term-bg)); }
+.v3-bar span { flex: 1; min-width: 180px; }
+.v3-bar .quiet { border: 1px solid var(--line); }
+.res-head .v3-ai { margin-left: 4px; }
+#v3Dialog { width: min(640px, 94vw); margin-top: 7vh; }
+#v3Dialog textarea { width: 100%; height: 320px; resize: vertical; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--term-bg); color: var(--term-fg); font: 12px/1.5 var(--mono); }
+#v3Dialog p { color: var(--muted); margin-bottom: 10px; }
+#v3Dialog .buttons .left { margin-right: auto; background: none; color: var(--muted); }
+.v3-list { max-height: 320px; overflow-y: auto; }
+.v3-item { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 4px; border-top: 1px solid var(--line); text-align: left; color: var(--text); }
+.v3-item input { display: inline; width: auto; margin: 0; }
+.v3-item div { flex: 1; min-width: 0; }
+.v3-item code { display: block; font: 12px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-count { font: 600 11px var(--mono); padding: 1px 7px; border-radius: 99px; background: var(--pill-on); }
+.v3-badge { position: relative; }
+.v3-badge b { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 99px; background: var(--err); color: #fff; font: 600 9.5px/14px var(--ui); }
+.v3-guide { position: fixed; right: 16px; bottom: 88px; z-index: 5; width: 270px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--side); box-shadow: 0 18px 50px #0008; }
+.v3-guide summary { font-weight: 600; cursor: pointer; }
+.v3-guide button { display: block; width: 100%; text-align: left; padding: 6px 8px; margin-top: 2px; border-radius: 7px; }
+.v3-guide button:hover { background: var(--pill-on); }
+.v3-guide:not([open]) { width: auto; }
+/* painel de processos na tela inicial */
+.home { align-items: stretch; padding: 22px 22px 90px; color: var(--term-fg); }
+.v3-dash { width: min(980px, 100%); margin: 0 auto; }
+.v3-dash > h1 { font: 600 20px/1.3 var(--ui); margin: 0 0 14px; }
+.v3-card { border: 1px solid color-mix(in srgb, var(--term-fg) 14%, transparent); border-radius: 14px; padding: 8px 12px 12px; margin-bottom: 14px; }
+.v3-card header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 8px; }
+.v3-card h2 { font-size: 14.5px; margin: 0; }
+.v3-card header .v3-count { margin-right: auto; }
+.v3-scroll { overflow-x: auto; }
+.v3-card table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 560px; }
+.v3-card th, .v3-card td { text-align: left; padding: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid color-mix(in srgb, var(--term-fg) 10%, transparent); }
+.v3-card th { font-weight: 500; color: var(--term-dim); border-top: 0; }
+.v3-card td.n, .v3-card th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.v3-card td code { font: 12px var(--mono); color: var(--term-dim); }
+.v3-card tr.off td:not(:last-child) { opacity: .55; }
+.v3-card .name { background: none; padding: 0; color: inherit; font: inherit; }
+.v3-card .name:hover { text-decoration: underline; }
+.v3-pill { font-size: 11.5px; padding: 1px 9px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--term-fg) 18%, transparent); }
+.v3-pill.run { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.v3-pill.fail { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+.v3-card td .act, .v3-card header .act { opacity: 1; visibility: visible; display: inline-block; }
+</style>
+
+<dialog id="v3Dialog"></dialog>
+<details class="v3-guide" id="v3Guide" open><summary></summary><div id="v3Steps"></div></details>
+
+<script>
+/* V3: tudo aqui é simulação. Nenhum processo é executado, nada vai para a rede nem para o disco. */
+Object.assign(TEXT, {
+  v3Guide: ["New in V3", "Novità della V3", "Novidades da V3"],
+  v3s1: ["1. Copy an error for AI", "1. Copiare un errore per l'IA", "1. Copiar um erro para a IA"],
+  v3s2: ["2. Start a whole project", "2. Avviare tutto il progetto", "2. Subir o projeto inteiro"],
+  v3s3: ["3. Detect commands", "3. Rilevare i comandi", "3. Detectar comandos"],
+  v3s4: ["4. Port already in use", "4. Porta già occupata", "4. Porta já ocupada"],
+  v3s5: ["5. Error notebook", "5. Quaderno degli errori", "5. Caderno de erros"],
+  v3s6: ["6. Commands in the repository", "6. Comandi nel repository", "6. Comandos no repositório"],
+  copyAi: ["Copy error for AI", "Copia errore per l'IA", "Copiar erro para IA"],
+  failedCode: ["The command failed with code {n}.", "Il comando è fallito con codice {n}.", "O comando falhou com código {n}."],
+  reportTitle: ["Error report for AI", "Rapporto di errore per l'IA", "Relatório de erro para IA"],
+  redacted: ["{n} sensitive value(s) hidden. Review before pasting anywhere.", "{n} valore/i sensibile/i nascosto/i. Controlla prima di incollare.", "{n} valor(es) sensível(is) ocultado(s). Revise antes de colar."],
+  reviewIt: ["Review the text before pasting it anywhere. Nothing is sent by Bottega.", "Controlla il testo prima di incollarlo. Bottega non invia nulla.", "Revise o texto antes de colar. O Bottega não envia nada."],
+  close2: ["Close", "Chiudi", "Fechar"],
+  rIntro: ["I got this error. Explain the likely cause and how to fix it.", "Ho ottenuto questo errore. Spiega la causa probabile e come risolverlo.", "Tive este erro. Explique a causa provável e como resolver."],
+  rProject: ["Project", "Progetto", "Projeto"], rFolder: ["Folder", "Cartella", "Pasta"], rCommand: ["Command", "Comando", "Comando"],
+  rExit: ["Exit code", "Codice di uscita", "Código de saída"], rOutput: ["Last lines of output", "Ultime righe di output", "Últimas linhas da saída"],
+  rRequest: ["Request", "Richiesta", "Requisição"], rResponse: ["Response", "Risposta", "Resposta"],
+  rServer: ["Server output at that moment", "Output del server in quel momento", "Saída do servidor naquele momento"],
+  startAll: ["Start project", "Avvia progetto", "Subir projeto"], stopAll: ["Stop project", "Ferma progetto", "Parar projeto"],
+  startAllText: ["These commands will run, in this order:", "Verranno eseguiti questi comandi, in quest'ordine:", "Estes comandos vão rodar, nesta ordem:"],
+  startAllNone: ["No command is marked to start with the project. Edit a command and mark it.", "Nessun comando è segnato per partire con il progetto.", "Nenhum comando está marcado para subir com o projeto. Edite um comando e marque."],
+  boot: ["Starts with the project", "Parte con il progetto", "Sobe junto com o projeto"],
+  detect: ["Detect commands", "Rileva comandi", "Detectar comandos"],
+  detectText: ["Found in the project files. Only what you tick is saved, and nothing runs.", "Trovati nei file del progetto. Si salva solo ciò che selezioni, e nulla viene eseguito.", "Encontrados nos arquivos do projeto. Só o que você marcar é salvo, e nada é executado."],
+  detectNone: ["No new command found.", "Nessun nuovo comando trovato.", "Nenhum comando novo encontrado."],
+  addSelected: ["Add selected", "Aggiungi selezionati", "Adicionar marcados"],
+  portBusy: ["Port {n} is being used by {x}.", "La porta {n} è usata da {x}.", "A porta {n} está sendo usada por {x}."],
+  freePort: ["End it and start", "Termina e avvia", "Encerrar e rodar"],
+  notebook: ["Error notebook", "Quaderno degli errori", "Caderno de erros"],
+  notebookEmpty: ["No errors recorded yet.", "Nessun errore registrato.", "Nenhum erro registrado ainda."],
+  notebookText: ["Repeated errors are counted, not duplicated.", "Gli errori ripetuti vengono contati, non duplicati.", "Erros repetidos são contados, não duplicados."],
+  clearAll: ["Clear notebook", "Svuota quaderno", "Limpar caderno"],
+  repoFile: ["Repository file", "File del repository", "Arquivo do repositório"],
+  repoText: ["bottega.json travels with the code, so the team gets the same commands. Tokens are left out.", "bottega.json viaggia con il codice, così il team ha gli stessi comandi. I token restano fuori.", "O bottega.json vai junto com o código, e o time recebe os mesmos comandos. Tokens ficam de fora."],
+  repoSave: ["Save to repository", "Salva nel repository", "Salvar no repositório"],
+  repoSaved: ["bottega.json saved (simulated)", "bottega.json salvato (simulato)", "bottega.json salvo (simulado)"],
+  repoImport: ["Read the team's file", "Leggi il file del team", "Ler o arquivo do time"],
+  repoNew: ["New in the team's file. Importing never runs anything.", "Novità nel file del team. L'importazione non esegue mai nulla.", "Novidades no arquivo do time. Importar nunca executa nada."],
+});
+
+const v3 = { external: { 8080: "node.exe (PID 18244)" }, last: null };
+const lastLines = (lines, n = 25) => lines.slice(-n).map(([, line]) => line).join("\n");
+const mainLine = text => text.split("\n").reverse().find(l => /error|erro|fail|exception|refused/i.test(l)) || text.split("\n").pop();
+
+function redact(text) {
+  let n = 0;
+  const hide = (re, keep) => { text = text.replace(re, (...m) => { n++; return keep(m); }); };
+  hide(/(authorization\s*:\s*)(?:bearer\s+|basic\s+)?[^\s'"•]+/gi, m => m[1] + "•••");
+  hide(/((?:api[_-]?key|token|secret|password|senha)["']?\s*[=:]\s*["']?)[^\s"',&•]+/gi, m => m[1] + "•••");
+  hide(/(\w+:\/\/[^\s:/@]+:)[^\s@•]+(@)/g, m => m[1] + "•••" + m[2]);
+  return { text, n };
+}
+
+/* o pacote: comando, erro e a requisição que o provocou */
+function report(tab) {
+  const block = (title, body) => `## ${title}\n\`\`\`\n${body}\n\`\`\``;
+  const out = [t("rIntro")];
+  if (tab.req) {
+    const { r, p } = findReq(tab.id), res = tab.res;
+    out.push(`- ${t("rProject")}: ${p.name}\n- ${t("rFolder")}: ${p.path}`);
+    out.push(block(t("rRequest"), [`${r.method} ${resolve(r, p)}`, ...headerLines(r), r.body].filter(Boolean).join("\n")));
+    out.push(block(t("rResponse"), res.port ? t("nothingOn", { n: res.port }) : `${res.status} (${res.ms} ms)\n${res.body}`));
+    const server = p.commands.find(c => c.port && resolve(r, p).includes(":" + c.port));
+    const log = server && session(server.id);
+    if (log?.lines.length) out.push(block(`${t("rServer")}: ${server.name}`, lastLines(log.lines, 12)));
+  } else {
+    const { c, p } = find(tab.id);
+    out.push(`- ${t("rProject")}: ${p.name}\n- ${t("rFolder")}: ${cwdOf(p, c)}\n- ${t("rCommand")}: \`${c.cmd}\` (${c.shell})\n- ${t("rExit")}: 1`);
+    /* só a última execução */
+    const from = tab.lines.findLastIndex(([cls, line]) => !cls && line.endsWith(" " + c.cmd));
+    out.push(block(t("rOutput"), lastLines(tab.lines.slice(Math.max(0, from)))));
+  }
+  return redact(out.join("\n\n"));
+}
+
+/* diálogo único para os recursos novos */
+function dialog(title, text, body, buttons = []) {
+  const box = $("v3Dialog");
+  box.replaceChildren(
+    el("h2", { textContent: title }),
+    el("p", { textContent: text }),
+    ...body,
+    el("div", { className: "buttons" }, ...buttons, el("button", { textContent: t("close2"), onclick: () => box.close() })));
+  if (!box.open) box.showModal();
+}
+const button = (label, onclick, className = "") => el("button", { textContent: label, className, onclick });
+
+function showReport(found) {
+  const area = el("textarea", { value: found.text, spellcheck: false, ariaLabel: t("reportTitle") });
+  dialog(t("reportTitle"), found.n ? t("redacted", { n: found.n }) : t("reviewIt"), [area], [
+    button(t("copy"), e => {
+      area.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(area.value).catch(() => document.execCommand("copy"));
+      else document.execCommand("copy");
+      e.target.textContent = t("copied");
+    }, "primary"),
+  ]);
+}
+
+/* 5. caderno de erros */
+function record(tab) {
+  const found = report(tab);
+  const { p } = tab.req ? findReq(tab.id) : find(tab.id);
+  const name = tab.req ? findReq(tab.id).r.name : find(tab.id).c.name;
+  const line = tab.req
+    ? (tab.res.port ? t("nothingOn", { n: tab.res.port }) : "HTTP " + tab.res.status)
+    : redact(mainLine(lastLines(tab.lines.filter(([cls]) => cls === "err")) || lastLines(tab.lines))).text;
+  p.errors ??= [];
+  const old = p.errors.find(e => e.name === name && e.line === line);
+  const entry = old || { name, line, count: 0 };
+  Object.assign(entry, { report: found.text, hidden: found.n, when: new Date().toLocaleTimeString().slice(0, 5) });
+  entry.count++;
+  if (!old) p.errors.unshift(entry);
+  p.errors.length = Math.min(p.errors.length, 30);
+}
+const errorTotal = () => projects.reduce((sum, p) => sum + (p.errors?.length || 0), 0);
+function showNotebook() {
+  const items = projects.flatMap(p => (p.errors || []).map(e => el("button", { className: "v3-item", onclick: () => showReport({ text: e.report, n: e.hidden }) },
+    el("div", {}, el("strong", { textContent: `${p.name} / ${e.name}` }), el("code", { textContent: e.line })),
+    el("span", { textContent: e.when }), el("span", { className: "v3-count", textContent: "×" + e.count }))));
+  dialog(t("notebook"), items.length ? t("notebookText") : t("notebookEmpty"), [el("div", { className: "v3-list" }, ...items)],
+    items.length ? [button(t("clearAll"), () => { projects.forEach(p => p.errors = []); render(); showNotebook(); }, "left")] : []);
+}
+
+/* 2. subir o projeto inteiro: sempre mostra o que vai rodar antes */
+const bootList = p => p.commands.filter(c => c.boot);
+const isUp = p => bootList(p).some(c => session(c.id)?.state === "run");
+function startProject(p) {
+  const list = bootList(p);
+  const rows = list.map((c, i) => el("div", { className: "v3-item" }, el("span", { className: "v3-count", textContent: i + 1 }),
+    el("div", {}, el("strong", { textContent: c.name }), el("code", { textContent: c.cmd }))));
+  dialog(`${t("startAll")}: ${p.name}`, list.length ? t("startAllText") : t("startAllNone"), [el("div", { className: "v3-list" }, ...rows)],
+    list.length ? [button(t("startAll"), () => {
+      $("v3Dialog").close();
+      list.forEach((c, i) => setTimeout(() => run(c.id), i * 700));
+    }, "primary")] : []);
+}
+function stopProject(p) {
+  bootList(p).forEach(c => { const tab = session(c.id); if (tab) stop(tab); });
+}
+
+/* 3. detectar comandos nos arquivos do projeto */
+const DETECTED = [
+  ["Install dependencies", "uv sync", "pyproject.toml"],
+  ["Lint", "uv run ruff check .", "pyproject.toml"],
+  ["Format", "uv run ruff format .", "pyproject.toml"],
+  ["Web: build", "npm run build", "package.json"],
+  ["Database up", "docker compose up db", "docker-compose.yml"],
+];
+function detectCommands(p) {
+  const found = DETECTED.filter(([, cmd]) => !p.commands.some(c => c.cmd === cmd));
+  const boxes = found.map(() => el("input", { type: "checkbox" }));
+  const rows = found.map(([name, cmd, file], i) => el("label", { className: "v3-item" }, boxes[i],
+    el("div", {}, el("strong", { textContent: name }), el("code", { textContent: cmd })), el("span", { className: "v3-count", textContent: file })));
+  dialog(`${t("detect")}: ${p.name}`, found.length ? t("detectText") : t("detectNone"), [el("div", { className: "v3-list" }, ...rows)],
+    found.length ? [button(t("addSelected"), () => {
+      found.forEach(([name, cmd], i) => { if (boxes[i].checked) p.commands.push(command(name, cmd, [["ok", "command ran (simulated output)"]])); });
+      p.open = true;
+      $("v3Dialog").close();
+      render();
+    }, "primary")] : []);
+}
+
+/* 6. arquivo de comandos no repositório */
+function repoJson(p) {
+  return redact(JSON.stringify({
+    name: p.name, base: p.base,
+    commands: p.commands.map(c => ({ name: c.name, command: c.cmd, shell: c.shell, port: c.port || undefined, startWithProject: c.boot || undefined })),
+    requests: p.requests.map(r => ({ name: r.name, method: r.method, url: r.url, headers: headerLines(r).length ? headerLines(r) : undefined })),
+  }, null, 2)).text;
+}
+function showRepo(p) {
+  const area = el("textarea", { value: repoJson(p), readOnly: true, ariaLabel: "bottega.json" });
+  dialog(`${t("repoFile")}: ${p.name}`, t("repoText"), [area], [
+    button(t("repoImport"), () => showImport(p), "left"),
+    button(t("repoSave"), e => e.target.textContent = t("repoSaved"), "primary"),
+  ]);
+}
+function showImport(p) {
+  const incoming = [["Seed the database", "uv run python seed.py"], ["Open the docs", "uv run mkdocs serve"]].filter(([, cmd]) => !p.commands.some(c => c.cmd === cmd));
+  const rows = incoming.map(([name, cmd]) => el("div", { className: "v3-item" }, el("div", {}, el("strong", { textContent: name }), el("code", { textContent: cmd }))));
+  dialog(`${t("repoImport")}: ${p.name}`, incoming.length ? t("repoNew") : t("detectNone"), [el("div", { className: "v3-list" }, ...rows)],
+    incoming.length ? [button(t("addSelected"), () => {
+      incoming.forEach(([name, cmd]) => p.commands.push(command(name, cmd, [["ok", "command ran (simulated output)"]])));
+      $("v3Dialog").close();
+      render();
+    }, "primary")] : []);
+}
+
+/* 4. porta ocupada: diz quem usa antes de tentar */
+const startOriginal = start;
+start = function (tab, text) {
+  delete tab.conflict;
+  delete tab.recorded;
+  tab.since = Date.now();
+  const { c, p } = find(tab.id);
+  if (c.port && (text ?? c.cmd) === c.cmd) {
+    const other = running().find(s => s !== tab && !s.free && find(s.id).c.port === c.port);
+    const holder = other ? find(other.id).c.name : v3.external[c.port];
+    if (holder) {
+      tab.conflict = { port: c.port, holder, other: other?.id };
+      tab.state = "fail";
+      tab.lines.push(["", `${promptOf({ shell: c.shell, cwd: cwdOf(p, c) })} ${c.cmd}`],
+        ["err", `ERROR: [Errno 10048] address already in use: 127.0.0.1:${c.port}`], ["dim", t("exited", { n: 1 })]);
+      return render();
+    }
+  }
+  startOriginal(tab, text);
+};
+function freeAndStart(tab) {
+  const { port, other } = tab.conflict;
+  if (other) stop(session(other));
+  else delete v3.external[port];
+  restart(tab.id);
+}
+
+/* desenha os recursos novos por cima da tela aprovada */
+const renderOriginal = render;
+render = function () {
+  /* requisição sem resposta nova perde a marca e volta a poder ser registrada */
+  let added = false;
+  for (const tab of tabs) {
+    if (tab.free) continue;
+    const bad = tab.state === "fail" && (!tab.req || tab.res);
+    const mark = tab.req ? tab.res : tab;
+    if (bad && !mark.recorded) { mark.recorded = true; record(tab); added = true; }
+    if (!tab.req && tab.state === "run") delete tab.recorded;
+  }
+  renderOriginal();
+  if (added) saveData();
+  decorate();
+};
+function decorate() {
+  const tab = current();
+  $("v3Bar")?.remove();
+  if (tab && !tab.req && !tab.free && tab.state === "fail") {
+    const bar = el("div", { className: "v3-bar", id: "v3Bar" },
+      el("span", { textContent: tab.conflict ? t("portBusy", { n: tab.conflict.port, x: tab.conflict.holder }) : t("failedCode", { n: 1 }) }));
+    if (tab.conflict) bar.append(el("button", { className: "solid", textContent: t("freePort"), onclick: () => freeAndStart(tab) }));
+    bar.append(el("button", { className: tab.conflict ? "quiet" : "solid", textContent: t("copyAi"), onclick: () => showReport(report(tab)) }));
+    $("term").after(bar);
+  }
+  if (tab?.req && tab.res && tab.state === "fail") {
+    const head = $("res").querySelector(".res-head");
+    head?.append(el("button", { className: "solid v3-ai", textContent: t("copyAi"), onclick: () => showReport(report(tab)) }));
+  }
+  $("tree").querySelectorAll(":scope > .row.folder").forEach((row, i) => {
+    const p = projects[i];
+    if (!p || row.querySelector(".v3-act")) return;
+    const up = isUp(p);
+    const go = action(up ? "■" : "▶", (up ? t("stopAll") : t("startAll")) + ": " + p.name, () => up ? stopProject(p) : startProject(p));
+    go.classList.add("v3-act");
+    if (!up) go.classList.add("play");
+    const scan = action("⌕", t("detect") + ": " + p.name, () => detectCommands(p));
+    const repo = action("⇅", t("repoFile") + ": " + p.name, () => showRepo(p));
+    row.lastElementChild.before(go, scan, repo);
+  });
+  const total = errorTotal();
+  const badge = $("v3Notes");
+  badge.title = badge.ariaLabel = t("notebook");
+  badge.querySelector("b")?.remove();
+  if (total) badge.append(el("b", { textContent: total }));
+  renderGuide();
+}
+
+/* tela inicial: o que está rodando, por projeto. Tempo, CPU e memória são inventados. */
+Object.assign(TEXT, {
+  v3s7: ["7. Running commands panel", "7. Pannello dei comandi attivi", "7. Painel do que está rodando"],
+  dashTitle: ["{n} running", "{n} in esecuzione", "{n} em execução"],
+  thProcess: ["Process", "Processo", "Processo"], thStatus: ["Status", "Stato", "Estado"], thPort: ["Port", "Porta", "Porta"],
+  thUptime: ["Uptime", "Attivo da", "Tempo"], thMem: ["Memory", "Memoria", "Memória"], thActions: ["Actions", "Azioni", "Ações"],
+  stRun: ["Running", "In esecuzione", "Rodando"], stStop: ["Stopped", "Fermo", "Parado"], stFail: ["Failed", "Fallito", "Falhou"],
+  play: ["Run", "Esegui", "Rodar"], halt: ["Stop", "Ferma", "Parar"], again: ["Restart", "Riavvia", "Reiniciar"],
+});
+const uptime = since => { const s = Math.floor((Date.now() - since) / 1000); return s < 60 ? s + "s" : `${Math.floor(s / 60)}m ${s % 60}s`; };
+/* age pelo painel sem sair da tela inicial */
+function stay(fn) {
+  const before = active, n = past.length;
+  fn();
+  active = before;
+  past.length = n;
+  render();
+}
+function processRow(c) {
+  const tab = session(c.id), state = tab?.state, up = state === "run";
+  const seed = [...c.name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  const cell = (text, className = "") => el("td", { textContent: text, className });
+  const status = up ? "run" : state === "fail" ? "fail" : "";
+  const time = cell(up ? uptime(tab.since) : "—", "n");
+  if (up) time.dataset.since = tab.since;
+  const actions = el("td", { className: "n" });
+  if (up) actions.append(action("↻", t("again") + ": " + c.name, () => stay(() => restart(c.id))), action("■", t("halt") + ": " + c.name, () => stop(session(c.id))));
+  else {
+    const go = action("▶", t("play") + ": " + c.name, () => stay(() => run(c.id)));
+    go.classList.add("play");
+    actions.append(go);
+  }
+  return el("tr", { className: up || status ? "" : "off" },
+    el("td", {}, el("button", { className: "name", textContent: c.name, onclick: () => open(c.id) })),
+    el("td", { title: c.cmd }, el("code", { textContent: c.cmd })),
+    el("td", {}, el("span", { className: "v3-pill " + status, textContent: t(up ? "stRun" : status ? "stFail" : "stStop") })),
+    cell(c.port || "—", "n"), time,
+    cell(up ? seed % 4 + "%" : "—", "n"), cell(up ? 28 + seed % 90 + " MB" : "—", "n"),
+    actions);
+}
+renderHome = function () {
+  const heads = [["thProcess", "17%"], ["rCommand", "24%"], ["thStatus", "13%"], ["thPort", "8%", "n"], ["thUptime", "10%", "n"], ["CPU", "7%", "n"], ["thMem", "10%", "n"], ["thActions", "11%", "n"]];
+  const cards = projects.map(p => {
+    const up = p.commands.filter(c => session(c.id)?.state === "run").length;
+    const go = action(up ? "■" : "▶", (up ? t("stopAll") : t("startAll")) + ": " + p.name,
+      () => up ? p.commands.forEach(c => { const tab = session(c.id); if (tab) stop(tab); }) : startProject(p));
+    if (!up) go.classList.add("play");
+    return el("section", { className: "v3-card" },
+      el("header", {}, el("h2", { textContent: p.name }), el("span", { className: "v3-count", textContent: `${up}/${p.commands.length}` }), go),
+      el("div", { className: "v3-scroll" }, el("table", {},
+        el("thead", {}, el("tr", {}, ...heads.map(([key, width, className = ""]) => el("th", { textContent: TEXT[key] ? t(key) : key, className, style: "width:" + width })))),
+        el("tbody", {}, ...p.commands.map(processRow)))));
+  });
+  $("home").replaceChildren(el("div", { className: "v3-dash" },
+    el("h1", { textContent: t("dashTitle", { n: projects.flatMap(p => p.commands).filter(c => session(c.id)?.state === "run").length }) }), ...cards));
+};
+setInterval(() => $("home").querySelectorAll("[data-since]").forEach(td => td.textContent = uptime(+td.dataset.since)), 1000);
+
+function renderGuide() {
+  const [first, second] = projects;
+  const byName = name => allCommands().find(x => x.c.name === name)?.c.id;
+  const steps = [
+    ["v3s1", () => { const id = byName("Run the tests"); if (!id) return; run(id); setTimeout(() => { const s = session(id); if (s?.state === "fail") showReport(report(s)); }, 4200); }],
+    ["v3s2", () => first && startProject(first)],
+    ["v3s3", () => first && detectCommands(first)],
+    ["v3s4", () => { const id = byName("Serve the site"); if (id) { v3.external[8080] = "node.exe (PID 18244)"; open(id); restart(id); } }],
+    ["v3s5", showNotebook],
+    ["v3s6", () => (second || first) && showRepo(first)],
+    ["v3s7", () => { projects.slice(0, 2).forEach(pr => bootList(pr).forEach(c => stay(() => run(c.id)))); go(null); }],
+  ];
+  $("v3Guide").querySelector("summary").textContent = t("v3Guide");
+  $("v3Steps").replaceChildren(...steps.map(([key, fn]) => el("button", { textContent: t(key), onclick: () => { $("v3Guide").open = false; fn(); } })));
+}
+
+/* botão do caderno na barra de cima */
+document.querySelector(".group.end .capsule").prepend(el("button", { id: "v3Notes", className: "icon v3-badge", onclick: showNotebook,
+  innerHTML: '<svg viewBox="0 0 16 16"><path d="M4 1.500h8.500v13H4a1.500 1.500 0 0 1-1.500-1.500V3A1.500 1.500 0 0 1 4 1.500zM8.500 5v3.500M8.500 11v.1"/></svg>' }));
+
+/* "sobe junto com o projeto" no formulário de comando */
+const bootBox = el("input", { type: "checkbox", name: "boot" });
+const bootLabel = el("span", {});
+$("cmdForm").querySelector(".buttons").before(el("label", { className: "check" }, bootBox, bootLabel));
+const editOriginal = editCommand;
+editCommand = function (id, projectId) {
+  editOriginal(id, projectId);
+  bootLabel.textContent = t("boot");
+  bootBox.checked = !!(id && find(id).c.boot);
+};
+const submitOriginal = $("cmdForm").onsubmit;
+$("cmdForm").onsubmit = e => {
+  const form = e.target, id = editing;
+  submitOriginal(e);
+  const target = projects.find(p => p.id === form.project.value);
+  const c = id ? find(id).c : target.commands.at(-1);
+  c.boot = bootBox.checked;
+  render();
+};
+
+if (innerWidth < 900) $("v3Guide").open = false;
+render();
+</script>
+</body>
+</html>
+

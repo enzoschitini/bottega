@@ -11,7 +11,7 @@ Criados na onda 0. As frentes paralelas dependem deles.
   "projects": [{
     "id": "hex", "name": "", "path": "", "base": "http://127.0.0.1:8000", "open": true,
     "folders":  [{"id": "hex", "kind": "commands | requests", "name": "", "open": true}],
-    "commands": [{"id": "hex", "name": "", "cmd": "", "shell": "PowerShell", "sub": "", "port": null, "fav": false, "folder": null}],
+    "commands": [{"id": "hex", "name": "", "cmd": "", "shell": "PowerShell", "sub": "", "port": null, "fav": false, "boot": false, "folder": null}],
     "requests": [{"id": "hex", "name": "", "method": "GET", "url": "{{base}}/", "headers": "", "body": "", "folder": null}]
   }]
 }
@@ -20,6 +20,9 @@ Criados na onda 0. As frentes paralelas dependem deles.
 - `id`: `crypto.randomUUID()` sem hífens.
 - `headers`: uma linha `Nome: valor` por cabeçalho.
 - Os dados de exemplo do protótipo **não** vão para o app; ele começa vazio.
+- Campos acrescentados na V10, todos opcionais (a `version` continua 1): `pos` (número, ordem entre irmãos) em pastas, comandos e requisições; `boot` nos comandos (sobe com o projeto); `errors` e `dash` no projeto (caderno de erros e cartão aberto); `ui: {view, grouped}` e `metrics: {"AAAA-MM-DD": {runs, fails}}` na raiz (7 dias).
+- Uma pasta guarda comandos e requisições; `kind` é opcional e só existe em dados antigos.
+- O caderno de erros só guarda texto já mascarado. `errors` e `metrics` não vão na exportação.
 
 ### Segredos (`secrets.dat`)
 - Valores de cabeçalhos sensíveis saem do `data.json` e ficam em `data/secrets.dat`, cifrados com DPAPI (via `ctypes`, sem `keyring`).
@@ -31,9 +34,10 @@ Cada classe é um `QObject` em `bottega/bridges/`, registrado no `QWebChannel` c
 
 | Nome no canal | Classe | Slots | Sinais |
 |---|---|---|---|
-| `terminal` | `TerminalBridge(manager)` | `start(sid, shell, cwd, command, cols, rows) -> str`; `write(sid, data)`; `resize(sid, cols, rows)`; `kill(sid)`; `shells() -> str` (lista JSON) | `output(str sid, str data)`; `exited(str sid, int code)` |
+| `terminal` | `TerminalBridge(manager)` | `start(sid, shell, cwd, command, cols, rows) -> str`; `write(sid, data)`; `resize(sid, cols, rows)`; `kill(sid)`; `shells() -> str` (lista JSON); `portHolder(port) -> str` (`{pid, name, sid}` ou `""`); `stats() -> str` (`{sid: {cpu, mem}}`) | `output(str sid, str data)`; `exited(str sid, int code)` |
 | `store` | `StoreBridge(store, parent_window)` | `load() -> str` (`{"data":…, "recovered": bool, "lost": bool}`); `save(json) -> str`; `exportData() -> str`; `importData() -> str`; `pickFolder(current) -> str` | nenhum |
 | `http` | `HttpBridge()` | `send(rid, json_request)`; `waitPort(rid, port, timeout_ms)`; `cancel(rid)`; `toCurl(json_request) -> str`; `fromCurl(text) -> str` | `response(str rid, str json)`; `portReady(str rid, bool ok)` |
+| `project` | `ProjectBridge()` | `detect(path) -> str` (lista `{name, cmd, file}`); `readRepo(path) -> str` (`{commands, requests}` ou `""`); `writeRepo(path, text) -> str` | nenhum |
 | `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()`; `flushed()` | nenhum |
 
 Retorno `str` de `start` e `save`: `""` em caso de sucesso, ou um código de erro (`"cwd_missing"`, `"shell_missing"`, `"start_failed"`, `"save_failed"` e, só para CMD numa pasta de rede `\\servidor\pasta`, `"cwd_unc"`), que também é chave de tradução.
@@ -95,7 +99,7 @@ Cada aba tem o seu elemento, criado uma vez por `create` e apenas mostrado ou es
 
 `terminal.js` registra `command` e `session` e define `startProcess(tab, command)` e `stopProcess(tab)`, usados por `tabs.js`. `requests.js` registra `request`. `sidebar.js` define `renderSidebar()`, `editCommand(id, projectId)` e `editProject(id)`. `settings.js` define `openSettings()` e `applySettings()`. `i18n.js` define `t(key, vars)`.
 
-`mock.js` implementa os quatro objetos da ponte quando `window.qt` não existe, para que a interface abra num navegador comum. Dentro do app (`window.qt` existe), se o canal não puder ser aberto, a página mostra um erro; o mock nunca entra no lugar.
+`mock.js` implementa os cinco objetos da ponte quando `window.qt` não existe, para que a interface abra num navegador comum. Dentro do app (`window.qt` existe), se o canal não puder ser aberto, a página mostra um erro; o mock nunca entra no lugar.
 
 ## 5. Como a interface é carregada
 
@@ -107,3 +111,5 @@ Acrescentado na onda 0 (detalhes nos comentários de cada arquivo):
 - `tabs.js`: `active`, `tabOf`, `currentTab`, `dot`, `row`, `playButton`. `settings.js`: `fillShells`.
 - `i18n.js`: `addText({chave: [en, it, pt]})` para textos novos de uma frente.
 - `applySettings()` emite o evento `settingschange` em `document`.
+
+Acrescentado na V10: `ui.js` (menu, diálogo de ferramentas, ícones), `report.js` (`redact`, relatório, caderno de erros, métricas), `project.js` (subir projeto, detectar, `bottega.json`), `dashboard.js` (tela inicial). `tabs.js` ganhou `runInBackground(id)` e `refreshTab()`.

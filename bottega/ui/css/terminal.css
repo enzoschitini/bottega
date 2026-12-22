@@ -9,4 +9,3 @@
 .console .prompt { padding: 4px 18px 12px; }
 .console.fresh:has(.prompt) :is(.heading, .screen-pad) { display: none; }
 .console.fresh .prompt { padding-top: 14px; }
-.xterm, .xterm * { cursor: text !important; }

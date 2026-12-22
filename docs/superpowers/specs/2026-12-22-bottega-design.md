@@ -1,7 +1,7 @@
 # Bottega: definição do produto
 
 Data: 22/12/2026
-Referência visual e de comportamento: `prototipo/bottega.html` (aprovado).
+Referência visual e de comportamento: `prototipo/bottega-v1.html` (aprovado).
 Logo: `prototipo/logo.svg` e `prototipo/logo-4k.png`.
 
 Itens marcados com **(proposta)** foram decididos na redação e podem ser alterados. Onde este documento e o protótipo divergirem, vale o documento.
@@ -47,11 +47,11 @@ Os comandos usados com frequência em cada projeto ficam decorados, digitados de
 
 ### 2.5 Interface
 - Visual inspirado no Safari: barra de endereço com o comando ou a URL atual, abas, barra de favoritos e barra lateral. Mantém os três botões no estilo do Mac, o que exige janela sem a moldura do Windows.
-- Cursor próprio; campos de texto mantêm o cursor de digitação.
+- O app não altera o ponteiro do mouse: vale o do Windows.
 - Tema escuro e claro na aplicação inteira.
 - Favoritos (somente comandos) na barra superior e na tela inicial.
 - Busca de comandos e requisições (`Ctrl+K`).
-- Atalhos: `Ctrl+B` barra lateral, `Ctrl+Shift+T` sessão nova, `Ctrl+,` configurações, `Ctrl+Enter` enviar requisição. Os atalhos do app têm prioridade sobre o terminal **(proposta)**.
+- Atalhos: `Ctrl+T` terminal novo, `Ctrl+W` fecha a aba, `Ctrl+R` executa de novo (comando), reinicia o shell (terminal) ou reenvia (requisição), `Ctrl+B` barra lateral, `Ctrl+,` configurações, `Ctrl+Enter` enviar requisição. Os atalhos do app têm prioridade sobre o terminal **(proposta)**.
 
 ### 2.6 Configurações
 | Opção | Valores | Padrão |
@@ -73,8 +73,14 @@ O botão amarelo sempre envia para a bandeja. O app traduz a própria interface,
 
 Exportação, importação e cofre de credenciais não aparecem no protótipo; as telas deles serão definidas na respectiva etapa.
 
+## 3a. Versão V10 (referência: `prototipo/bottega-v10.html`)
+- Barra lateral com uma lista por projeto (comandos, requisições e pastas na ordem do usuário), menu de três pontos e terminais abertos.
+- Subir e parar o projeto inteiro, com confirmação do que vai rodar.
+- Detectar comandos nos arquivos do projeto e compartilhar pelo `bottega.json`.
+- Aviso de porta ocupada, caderno de erros e relatório para IA com segredos mascarados.
+- Tela inicial com mascote, processos e métricas. Abas agrupadas por projeto e fechar todas.
+
 ## 4. Fora da primeira versão
-- Subir o projeto inteiro com um clique.
 - Pastas dentro de pastas.
 - Vários ambientes, coleções compartilhadas e testes automáticos de API.
 - macOS e Linux.

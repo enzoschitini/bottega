@@ -28,6 +28,8 @@ function createMockBridge() {
       resize: slot(() => {}),
       kill: slot(sid => { setTimeout(exited.emit, 0, sid, 1); }),
       shells: slot(() => JSON.stringify(["PowerShell", "CMD", "Git Bash"])),
+      portHolder: slot(() => ""),
+      stats: slot(() => "{}"),
     },
     store: {
       load: slot(() => JSON.stringify({ data, recovered: false, lost: false })),
@@ -45,6 +47,11 @@ function createMockBridge() {
       cancel: slot(() => {}),
       toCurl: slot(text => { const r = JSON.parse(text); return `curl -X ${r.method} '${r.url.replaceAll("{{base}}", r.base)}'`; }),
       fromCurl: slot(() => ""),
+    },
+    project: {
+      detect: slot(() => "[]"),
+      readRepo: slot(() => ""),
+      writeRepo: slot(() => ""),
     },
     windowApi: Object.fromEntries(
       ["minimize", "close", "toggleMaximize", "startDrag", "startResize", "applySettings", "quit", "flushed"].map(name => [name, slot(() => {})])),

@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/sidebar.css">
 <link rel="stylesheet" href="css/requests.css">
 <link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/dashboard.css">
 </head>
 <body>
 
@@ -38,6 +39,7 @@
       </div>
       <div class="group end">
         <div class="capsule">
+          <button class="icon badge" id="notes" data-do="notebook"><svg viewBox="0 0 16 16"><path d="M4 1.500h8.500v13H4a1.500 1.500 0 0 1-1.500-1.500V3A1.500 1.500 0 0 1 4 1.500zM8.500 5v3.500M8.500 11v.1"/></svg></button>
           <button class="icon" data-do="theme" data-tt="theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg></button>
           <button class="icon" data-do="new" data-tt="newSession"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
           <button class="icon" data-do="home" data-tt="home"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></button>
@@ -53,7 +55,7 @@
       <nav class="tree" id="tree" data-tt="projects"></nav>
       <div class="side-foot">
         <button data-do="project" data-t="newProject"></button>
-        <button data-do="command" data-t="newCommand"></button>
+        <button data-do="command" data-t="newItem"></button>
         <button data-do="settings" data-tt="settings"><svg viewBox="0 0 16 16"><path d="M2 4.5h7M12 4.5h2M2 11.500h2M7 11.500h7"/><circle cx="10.500" cy="4.500" r="1.700"/><circle cx="5.500" cy="11.500" r="1.700"/></svg></button>
       </div>
     </aside>
@@ -70,20 +72,29 @@
 <dialog id="cmdDialog">
   <form method="dialog" id="cmdForm">
     <h2 id="cmdTitle"></h2>
+    <div class="kind" role="radiogroup">
+      <label><input type="radio" name="kind" value="command"><span data-t="kindCommand"></span></label>
+      <label><input type="radio" name="kind" value="request"><span data-t="kindRequest"></span></label>
+    </div>
     <label><span data-t="name"></span><input name="name" required data-tp="namePh"></label>
+    <label><span data-t="method"></span><select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select></label>
+    <label><span>URL</span><input name="url" class="mono" required></label>
     <label><span data-t="command"></span><input name="cmd" class="mono" required placeholder="uv run uvicorn app.main:app --reload"></label>
     <label><span data-t="subfolder"></span><input name="sub" class="mono" placeholder="backend"></label>
     <label><span data-t="port"></span><input name="port" type="number" min="1" max="65535" placeholder="8000"></label>
     <label><span data-t="project"></span><select name="project"></select></label>
     <label><span data-t="terminal"></span><select name="shell"><option>PowerShell</option><option>CMD</option><option>Git Bash</option></select></label>
     <label class="check"><input type="checkbox" name="fav"><span data-t="pin"></span></label>
+    <label class="check"><input type="checkbox" name="boot"><span data-t="boot"></span></label>
     <div class="buttons">
       <button type="button" class="danger" data-do="delete" id="delBtn" data-t="delete"></button>
       <button type="button" data-do="cancel" data-t="cancel"></button>
-      <button class="primary" data-t="save"></button>
+      <button class="primary" data-t="saveItem"></button>
     </div>
   </form>
 </dialog>
+
+<dialog id="toolDialog"></dialog>
 
 <dialog id="projDialog">
   <form method="dialog" id="projForm">
@@ -127,10 +138,14 @@
 <script src="js/api.js"></script>
 <script src="js/state.js"></script>
 <script src="js/tabs.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/terminal.js"></script>
 <script src="js/requests.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/report.js"></script>
+<script src="js/project.js"></script>
+<script src="js/dashboard.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

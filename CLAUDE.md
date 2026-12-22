@@ -9,7 +9,9 @@ App de Windows que organiza e executa os comandos e as requisições de API de c
 4. `docs/implementacao/seguranca.md`: o que nunca fazer na máquina do usuário. Obrigatório.
 5. O arquivo da sua frente em `docs/implementacao/tarefas/`.
 
-`prototipo/bottega.html` é a referência aprovada de aparência e comportamento. Não o edite. `prototipo/bottega-v2.html` é uma cópia antiga; ignore.
+`prototipo/bottega-v10.html` é a referência aprovada de aparência e comportamento do app, até o usuário aprovar outra versão. Não o edite.
+
+Versões do protótipo: cada mudança cria o próximo `prototipo/bottega-vN.html`, e `prototipo/bottega.html` é sempre uma cópia da versão mais nova. Versões novas podem ter recursos simulados ainda não aprovados; não os leve para o app sem o usuário pedir. `bottega-v2.html` é uma cópia antiga da V1; ignore.
 
 ## Regras
 - Código, identificadores e commits em inglês; conversa e documentação em português.

@@ -56,6 +56,28 @@ function runCommand(id) {
   const tab = tabOf(id);
   if (tab?.kind === "command" && tab.state !== "run") startProcess(tab, findItem(id).item.cmd);
 }
+/* runs, or runs again, without leaving the screen the user is on */
+async function runInBackground(id) {
+  const found = findItem(id);
+  if (found?.kind !== "command") return;
+  if (!tabOf(id)) addTab({ id, kind: "command" });
+  const tab = tabOf(id);
+  if (tab.restarting) return;
+  if (tab.state === "run") {
+    tab.restarting = true;
+    try { await stopProcess(tab); } finally { delete tab.restarting; }
+    if (tabOf(id) !== tab || !findItem(id)) return;
+  }
+  call(tab, "clear");
+  startProcess(tab, findItem(id).item.cmd);
+}
+/* Ctrl+R: the command runs again, the request is sent again, a terminal gets a new shell */
+function refreshTab() {
+  const tab = currentTab();
+  if (!tab) return;
+  if (tab.kind === "session") return restartSession(tab);
+  restartCommand(tab.id);
+}
 /* stops, empties the output and runs the saved command; for a request, sends it again */
 async function restartCommand(id) {
   const tab = tabOf(id);
@@ -122,21 +144,71 @@ function playButton(className, command) {
   return el("button", { className, textContent: "▶", title: t("run"), ariaLabel: t("run") + ": " + command.name, onclick: e => { e.stopPropagation(); runCommand(command.id); } });
 }
 
+addText({
+  groupTabs: ["Group tabs by project", "Raggruppa le schede per progetto", "Agrupar abas por projeto"],
+  closeAll: ["Close all", "Chiudi tutte", "Fechar todas"],
+  askCloseAll: ["{n} command(s) are running and will be stopped. Close all tabs?", "{n} comando/i in esecuzione verranno fermati. Chiudere tutte le schede?", "{n} comando(s) em execução serão interrompidos. Fechar todas as abas?"],
+});
+const HUES = ["#3987e5", "#d95926", "#199e70", "#9085e9", "#c98500"];
+const closedGroups = new Set();
+let lastActive = null;
+
 const tabName = tab => tab.kind === "session" ? t("session", { n: tab.n }) : findItem(tab.id).item.name;
 const runningCommands = () => tabs.filter(tab => tab.kind === "command" && tab.state === "run").length;
 
-function renderTabs() {
-  $("tabs").replaceChildren(...tabs.map(s => {
-    const name = tabName(s);
-    const node = el("div", { className: "tab" + (s.id === active ? " on" : ""), role: "tab", tabIndex: 0, onclick: () => { go(s.id); call(s, "focus"); } },
-      el("button", { className: "x", textContent: "✕", ariaLabel: t("close") + ": " + name, onclick: e => { e.stopPropagation(); closeTab(s.id); } }),
-      el("span", { className: "name", textContent: name }),
-      dot(s.id));
-    node.onkeydown = e => { if (e.key === "Enter" && e.target === node) { e.preventDefault(); go(s.id); } };
-    return node;
-  }));
-  $("tabs").hidden = !tabs.length;
+function tabNode(s) {
+  const name = tabName(s);
+  const node = el("div", { className: "tab" + (s.id === active ? " on" : ""), role: "tab", tabIndex: 0, onclick: () => { go(s.id); call(s, "focus"); } },
+    el("button", { className: "x", textContent: "✕", title: t("close") + " (Ctrl+W)", ariaLabel: t("close") + ": " + name, onclick: e => { e.stopPropagation(); closeTab(s.id); } }),
+    el("span", { className: "name", textContent: name }),
+    dot(s.id));
+  node.onkeydown = e => { if (e.key === "Enter" && e.target === node) { e.preventDefault(); go(s.id); } };
+  return node;
 }
+function groupOf(tab) {
+  if (tab.kind === "session") return { key: "terminals", name: t("terminals"), hue: "#8e8e93" };
+  const { project } = findItem(tab.id);
+  return { key: project.id, name: project.name, hue: HUES[state.data.projects.indexOf(project) % HUES.length] };
+}
+/* like the tab groups of a browser; going to a tab of a closed group opens it */
+function groupedTabs() {
+  const groups = new Map();
+  for (const tab of tabs) {
+    const group = groupOf(tab);
+    if (!groups.has(group.key)) groups.set(group.key, { ...group, items: [] });
+    groups.get(group.key).items.push(tab);
+  }
+  if (active !== lastActive && currentTab()) closedGroups.delete(groupOf(currentTab()).key);
+  lastActive = active;
+  return [...groups.values()].map(group => {
+    const closed = closedGroups.has(group.key), current = group.items.some(tab => tab.id === active);
+    const chip = el("button", { className: "group-chip" + (current ? " has-active" : ""), ariaExpanded: String(!closed), title: group.name,
+      onclick: () => { closed ? closedGroups.delete(group.key) : closedGroups.add(group.key); render(); } },
+      group.name, el("small", { textContent: group.items.length }));
+    const set = el("div", { className: "set" + (closed ? " closed" : "") }, chip, ...(closed ? [] : group.items.map(tabNode)));
+    set.style.setProperty("--hue", group.hue);
+    set.style.setProperty("--n", group.items.length);
+    return set;
+  });
+}
+function closeAllTabs() {
+  const busy = runningCommands();
+  if (busy && !confirm(t("askCloseAll", { n: busy }))) return;
+  state.data.projects.forEach(cancelStart);
+  [...tabs].forEach(tab => removeTab(tab.id));
+  render();
+}
+function renderTabs() {
+  const grouped = prefs().grouped;
+  $("tabs").hidden = !tabs.length;
+  if (!tabs.length) return $("tabs").replaceChildren();
+  $("tabs").replaceChildren(
+    el("button", { className: "group-toggle", title: t("groupTabs"), ariaLabel: t("groupTabs"), ariaPressed: String(grouped),
+      innerHTML: '<svg viewBox="0 0 16 16"><path d="M2 2.500h5v5H2zM9 2.500h5v5H9zM2 9.500h12v4H2z"/></svg>', onclick: () => actions.groupTabs() }),
+    ...(grouped ? groupedTabs() : tabs.map(tabNode)),
+    el("button", { className: "close-all", textContent: "✕ " + t("closeAll"), onclick: closeAllTabs }));
+}
+actions.groupTabs = () => { prefs().grouped = !prefs().grouped; closedGroups.clear(); save(); };
 function renderView() {
   const tab = currentTab();
   $("home").hidden = !!tab;
@@ -160,7 +232,7 @@ function renderChrome() {
     : [muted(info.project.name + " "), info.item.cmd]));
   $("address").classList.toggle("running", tab?.state === "run");
   $("stop").disabled = !tab || tab.kind === "request" || tab.state !== "run";
-  $("restart").disabled = !info;
+  $("restart").disabled = !tab;
   const label = { run: t("stRun"), done: t("stDone"), fail: t("stFail"), idle: t("stIdle") };
   let left = t("noSession");
   if (tab) {
@@ -178,7 +250,8 @@ function render() {
   renderSidebar();
   renderTabs();
   renderFavs();
-  renderHome();
+  if (!currentTab()) renderHome();
   renderView();
   renderChrome();
+  renderNotes();
 }

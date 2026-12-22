@@ -100,13 +100,66 @@ function printNote(tab, text, color) {
 }
 const DIM = 90, RED = 31;
 
-async function startProcess(tab, command) {
+addText({
+  portBusy: ["Port {n} is being used by {x}.", "La porta {n} è usata da {x}.", "A porta {n} está sendo usada por {x}."],
+  freePort: ["End it and start", "Termina e avvia", "Encerrar e rodar"],
+  runAnyway: ["Run anyway", "Esegui comunque", "Rodar mesmo assim"],
+});
+
+/* who holds the port, or null. A process that was just stopped may take a moment to let go. */
+async function portHolder(port) {
+  let holder = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    holder = await api.terminal.portHolder(port);
+    if (!holder) return null;
+    await new Promise(done => setTimeout(done, 200));
+  }
+  return holder;
+}
+/* the name of what holds it: one of our tabs, or a program */
+function holderName(holder) {
+  const tab = holder.sid && tabOfRun(holder.sid);
+  return tab ? tabName(tab) : `${holder.name || "?"} (PID ${holder.pid})`;
+}
+/* Only a command of this application is ever ended: other programs are not ours to close. */
+const holderTab = conflict => {
+  const tab = conflict.sid && tabOfRun(conflict.sid);
+  return tab?.kind === "command" && tab.state === "run" ? tab : null;
+};
+async function freeAndStart(tab) {
+  const other = holderTab(tab.conflict);
+  if (other) await stopProcess(other);
+  restartCommand(tab.id);
+}
+/* "Run anyway": the port check is skipped once */
+function startAnyway(tab) {
+  call(tab, "clear");
+  startProcess(tab, findItem(tab.id).item.cmd, { anyway: true });
+}
+async function restartSession(tab) {
+  if (tab.restarting || !tab.io.started) return;
+  tab.restarting = true;
+  try { await stopProcess(tab); } finally { delete tab.restarting; }
+  if (tabOf(tab.id) !== tab) return;
+  tab.state = "idle";
+  tab.io.term.write("\x1bc");
+  startProcess(tab, "");
+  call(tab, "focus");
+}
+
+async function startProcess(tab, command, { anyway = false } = {}) {
   const { shell, cwd } = placeOf(tab);
   const io = tab.io;
   const sid = `${tab.id}.${++runNumber}`;
   io.sid = sid;
   delete tab.draft;
   if (tab.kind === "command") {
+    const { item } = findItem(tab.id);
+    const port = !anyway && command === item.cmd ? item.port : null;
+    delete tab.conflict;
+    delete tab.exitCode;
+    tab.since = Date.now();
+    tab.heading = `${promptOf(shell, cwd)} ${plain(command)}`;
     tab.state = "run";
     io.used = true;
     io.heading.firstChild.textContent = promptOf(shell, cwd);
@@ -116,6 +169,19 @@ async function startProcess(tab, command) {
     if (tab === currentTab()) io.term.focus();
     await newScreen(io.term, `\x1b[34m${plain(promptOf(shell, cwd))}\x1b[0m ${plain(command)}`);
     if (io.sid !== sid) return; /* stopped in the meantime */
+    if (port) {
+      const holder = await portHolder(port);
+      if (io.sid !== sid) return;
+      if (holder) {
+        io.sid = null;
+        tab.state = "fail";
+        tab.conflict = { port, ...holder };
+        printNote(tab, t("portBusy", { n: port, x: holderName(holder) }), RED);
+        failed(tab);
+        return render();
+      }
+    }
+    countRun();
   }
   const error = await api.terminal.start(sid, shell, cwd, command, io.term.cols, io.term.rows);
   if (io.sid !== sid) return api.terminal.kill(sid); /* stopped while it was starting */
@@ -123,6 +189,7 @@ async function startProcess(tab, command) {
   io.sid = null;
   tab.state = "fail";
   printNote(tab, t(error), RED);
+  if (tab.kind === "command") failed(tab);
   render();
 }
 async function stopProcess(tab) {
@@ -139,9 +206,18 @@ async function stopProcess(tab) {
   /* only after the await: closeTab() calls this while it is still removing the tab */
   if (stopped) render();
 }
+/* into the error notebook, once the terminal has taken in everything written before */
+function failed(tab) {
+  const term = tab.io.term, heading = tab.heading;
+  term.write("", () => term.write("", () => {
+    if (tabOf(tab.id) === tab && tab.heading === heading) recordFailure(tab);
+  }));
+}
 function finished(tab, code) {
   tab.io.sid = null;
   tab.state = code ? "fail" : "done";
+  tab.exitCode = code;
+  if (code && tab.kind === "command") failed(tab);
   printNote(tab, t("exited", { n: code }), code ? RED : DIM);
   const typing = tab === currentTab() && tab.element.contains(document.activeElement);
   render();
@@ -188,6 +264,23 @@ const terminalView = {
     delete tab.io;
   },
 };
+/* what can be done about a command that failed; rebuilt only when it changes */
+function showBar(tab, bar) {
+  bar.hidden = tab.state !== "fail";
+  if (bar.hidden) return void (bar.shown = "");
+  const conflict = tab.conflict;
+  const message = conflict ? t("portBusy", { n: conflict.port, x: holderName(conflict) })
+    : tab.exitCode === undefined ? t("failedStart") : t("failedCode", { n: tab.exitCode });
+  const key = [message, state.data.settings.lang, conflict && !!holderTab(conflict)].join("\n");
+  if (bar.shown === key) return;
+  bar.shown = key;
+  bar.replaceChildren(el("span", { textContent: message }));
+  if (conflict) {
+    if (holderTab(conflict)) bar.append(button(t("freePort"), () => freeAndStart(tab), "solid"));
+    bar.append(button(t("runAnyway"), () => startAnyway(tab), "quiet"));
+  }
+  bar.append(button(t("copyAi"), () => showReport(report(tab)), conflict ? "quiet" : "solid"));
+}
 registerView("command", {
   ...terminalView,
   create(tab) {
@@ -202,7 +295,7 @@ registerView("command", {
     };
     tab.io.heading = el("div", { className: "heading" }, el("span"), el("span"));
     element.prepend(tab.io.heading);
-    element.append(el("div", { className: "prompt" }, el("span"), input));
+    element.append(el("div", { className: "bar", hidden: true }), el("div", { className: "prompt" }, el("span"), input));
     element.onclick = e => {
       if (!e.target.closest(".screen, input") && !String(getSelection())) terminalView.focus(tab, element);
     };
@@ -217,6 +310,7 @@ registerView("command", {
     input.ariaLabel = t("typeCommand");
     const value = tab.draft ?? command;
     if (input.value !== value) input.value = value;
+    showBar(tab, element.querySelector(".bar"));
   },
   focus(tab, element) {
     const prompt = element.querySelector(".prompt");

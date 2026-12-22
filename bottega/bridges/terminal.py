@@ -9,6 +9,7 @@ import threading
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 
+from bottega.core import ports
 from bottega.core.terminal import TerminalError, TerminalManager
 
 BATCH_MS = 15
@@ -80,6 +81,19 @@ class TerminalBridge(QObject):
     @Slot(str)
     def kill(self, sid):
         self.manager.kill(sid)
+
+    @Slot(int, result=str)
+    def portHolder(self, port):
+        """``{pid, name, sid}`` of who listens on the port (``sid``: a session of ours), or ``""``."""
+        found = ports.listener(port)
+        if found is None:
+            return ""
+        pid, name = found
+        return json.dumps({"pid": pid, "name": name, "sid": self.manager.owner_of(pid)})
+
+    @Slot(result=str)
+    def stats(self):
+        return json.dumps(self.manager.stats())
 
     @Slot(result=str)
     def shells(self):
