@@ -1,6 +1,8 @@
 /* Side bar: projects, folders, commands, requests and their dialogs. */
 const FOLDER_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H13A1.5 1.5 0 0 1 14.500 6v5.500A1.500 1.500 0 0 1 13 13H3a1.500 1.500 0 0 1-1.500-1.500z"/></svg>';
 const NEW_FOLDER_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H13A1.5 1.5 0 0 1 14.500 6v5.500A1.500 1.500 0 0 1 13 13H3a1.500 1.500 0 0 1-1.500-1.500zM8 7v4M6 9h4"/></svg>';
+addText({ importStops: ["Importing may stop the commands that are running.",
+  "L'importazione può fermare i comandi in esecuzione.", "A importação pode encerrar os comandos que estão rodando."] });
 let drag = null, renaming = null, editingCommand = null, editingProject = null;
 
 function action(label, title, fn) {
@@ -188,6 +190,28 @@ Object.assign(actions, {
     const field = $("projForm").elements.path;
     const chosen = await api.store.pickFolder(field.value);
     if (chosen) field.value = chosen;
+  },
+  exportData: async () => {
+    await flushSave();
+    const result = await api.store.exportData();
+    if (result !== "cancelled") notify(t(result || "exported"));
+  },
+  /* replaces everything; nothing is run */
+  importData: async () => {
+    const warning = runningCommands() ? " " + t("importStops") : "";
+    if (!confirm(t("confirmImport") + warning)) return;
+    await flushSave();
+    const error = await api.store.importData();
+    if (error === "cancelled") return;
+    if (error) return notify(t(error));
+    clearTimeout(saveTimer); /* a pending save would write the old data over the imported one */
+    saveTimer = null;
+    $("setDialog").close();
+    for (const tab of tabs) delete tab.draft;
+    await loadState();
+    applySettings();
+    render();
+    notify(t("imported"));
   },
   removeProject: () => {
     if (!confirm(t("confirmProject"))) return;
