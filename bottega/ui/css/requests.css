@@ -1,1 +1,4 @@
 /* Styles of the requests front; app.css holds the shared ones. */
+.api { overflow-y: auto; }
+.res { min-height: 140px; }
+.res-head .cut { color: var(--term-dim); }
