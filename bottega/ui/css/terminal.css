@@ -1,1 +1,12 @@
-/* Styles of the terminal front; app.css holds the shared ones. */
+/* Command and session tabs. Shared styles (colors, .prompt) are in app.css. */
+.console { font: var(--term-size, 13px)/1.55 var(--mono); }
+.console .heading { display: flex; gap: 8px; padding: 10px 18px 0; white-space: nowrap; overflow: hidden; }
+.console .heading span:first-child { color: var(--term-info); }
+.console .heading span:last-child { overflow: hidden; text-overflow: ellipsis; }
+/* the padding is outside .screen: the fit addon measures the parent of the terminal */
+.console .screen-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 4px 4px 18px; }
+.console .screen { flex: 1; min-height: 0; overflow: hidden; }
+.console .prompt { padding: 4px 18px 12px; }
+.console.fresh:has(.prompt) :is(.heading, .screen-pad) { display: none; }
+.console.fresh .prompt { padding-top: 14px; }
+.xterm, .xterm * { cursor: text !important; }

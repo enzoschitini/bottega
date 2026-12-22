@@ -25,6 +25,9 @@ _POWERSHELL_INTERACTIVE = (
 )
 
 _POLL = 0.01  # seconds between reads when there is nothing to read
+_GATHER = 0.003  # pause after a small read, so that output arrives in bigger pieces
+_BATCH_CHARS = 65536  # a batch is handed over when it is this long
+_BATCH_SECONDS = 0.008  # or this old
 _DRAIN_IDLE = 0.2  # silence after the process has ended that means all output was read
 _DRAIN_LIMIT = 5.0  # a child that keeps printing must not keep the session open for ever
 
@@ -143,6 +146,19 @@ class _ExtendedLimits(ctypes.Structure):
     ]
 
 
+class _Accounting(ctypes.Structure):
+    _fields_ = [
+        ("TotalUserTime", ctypes.c_int64),
+        ("TotalKernelTime", ctypes.c_int64),
+        ("ThisPeriodTotalUserTime", ctypes.c_int64),
+        ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+        ("TotalPageFaultCount", wintypes.DWORD),
+        ("TotalProcesses", wintypes.DWORD),
+        ("ActiveProcesses", wintypes.DWORD),
+        ("TotalTerminatedProcesses", wintypes.DWORD),
+    ]
+
+
 class _ProcessEntry(ctypes.Structure):
     _fields_ = [
         ("dwSize", wintypes.DWORD),
@@ -177,6 +193,8 @@ class _Win32:
         self._set_job = _function(k, "SetInformationJobObject", boolean, handle, ctypes.c_int, pointer, dword)
         self._assign = _function(k, "AssignProcessToJobObject", boolean, handle, handle)
         self._terminate_job = _function(k, "TerminateJobObject", boolean, handle, wintypes.UINT)
+        self._query_job = _function(k, "QueryInformationJobObject", boolean, handle, ctypes.c_int, pointer,
+                                    dword, pointer)
         self._in_job = _function(k, "IsProcessInJob", boolean, handle, handle, ctypes.POINTER(boolean))
         self._open = _function(k, "OpenProcess", handle, dword, boolean, dword)
         self._terminate = _function(k, "TerminateProcess", boolean, handle, wintypes.UINT)
@@ -213,6 +231,12 @@ class _Win32:
 
     def terminate_job(self, job) -> None:
         self._terminate_job(job, 1)
+
+    def active_processes(self, job) -> int:
+        found = _Accounting()
+        if not self._query_job(job, 1, ctypes.byref(found), ctypes.sizeof(found), None):
+            return 0
+        return found.ActiveProcesses
 
     def open_process(self, pid: int):
         return self._open(self.ACCESS, False, pid)
@@ -351,12 +375,7 @@ class TerminalManager:
     def _read(self, session: _Session) -> None:
         exited_at = last_data = 0.0
         while True:
-            try:
-                with session.lock:
-                    data = session.pty.read(blocking=False)
-                    eof = not data and session.pty.iseof()
-            except Exception:  # the pseudo console was closed under us
-                data, eof = "", True
+            data, eof = self._read_available(session)
             now = time.monotonic()
             if data:
                 last_data = now
@@ -365,11 +384,14 @@ class TerminalManager:
             if not exited_at and win32.has_exited(session.process):
                 exited_at = now
             if exited_at:
-                idle = not data and now - max(exited_at, last_data) >= _DRAIN_IDLE
-                if (eof and not data) or idle or now - exited_at >= _DRAIN_LIMIT:
+                if not data and (eof or now - max(exited_at, last_data) >= _DRAIN_IDLE):
                     break
-            if not data:
-                time.sleep(_POLL)
+                # Output still queued is read to the end; only a child that outlived the
+                # shell and keeps printing is cut off.
+                if now - exited_at >= _DRAIN_LIMIT and self._has_processes(session):
+                    break
+            if len(data) < 4096:
+                time.sleep(_GATHER if data else _POLL)
         code = win32.exit_code(session.process)
         with session.lock:
             session.pty = None
@@ -379,6 +401,28 @@ class TerminalManager:
             self._threads.pop(session.thread, None)
         if not session.muted:
             self._on_exit(session.sid, code)
+
+    @staticmethod
+    def _read_available(session: _Session) -> tuple[str, bool]:
+        """What can be read without waiting, and whether the output is over."""
+        parts, size = [], 0
+        deadline = time.monotonic() + _BATCH_SECONDS
+        with session.lock:
+            try:
+                while size < _BATCH_CHARS and (data := session.pty.read(blocking=False)):
+                    parts.append(data)
+                    size += len(data)
+                    if time.monotonic() >= deadline:
+                        break
+                eof = not parts and session.pty.iseof()
+            except Exception:  # the pseudo console was closed under us
+                eof = True
+        return "".join(parts), eof
+
+    @staticmethod
+    def _has_processes(session: _Session) -> bool:
+        with session.lock:
+            return session.job is not None and win32.active_processes(session.job) > 0
 
     def _call(self, sid: str, action: Callable) -> None:
         session = self._sessions.get(sid)
@@ -406,9 +450,10 @@ class TerminalManager:
             if session is None:
                 return
             session.running = False
-        win32.terminate_job(session.job)
-        win32.close(session.job)
-        session.job = None
+        with session.lock:
+            win32.terminate_job(session.job)
+            win32.close(session.job)
+            session.job = None
 
     def kill_all(self) -> None:
         """Stop every session. No callback is made after this returns."""
