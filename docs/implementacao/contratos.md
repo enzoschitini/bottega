@@ -86,3 +86,10 @@ Cada aba tem o seu elemento, criado uma vez por `create` e apenas mostrado ou es
 `terminal.js` registra `command` e `session` e define `startProcess(tab, command)` e `stopProcess(tab)`, usados por `tabs.js`. `requests.js` registra `request`. `sidebar.js` define `renderSidebar()`, `editCommand(id, projectId)` e `editProject(id)`. `settings.js` define `openSettings()` e `applySettings()`. `i18n.js` define `t(key, vars)`.
 
 `mock.js` implementa os quatro objetos da ponte quando `window.qt` não existe, para que a interface abra num navegador comum.
+
+Acrescentado na onda 0 (detalhes nos comentários de cada arquivo):
+- Uma vista pode ter também `show`, `focus`, `submit`, `clear` e `status`; `tab.element` é o elemento da aba. `stopProcess` pode devolver uma Promise.
+- `state.js`: `uid`, `allCommands`, `allRequests`, `resolveUrl`, `notify`, `actions` (botões `data-do`), `flushSave`, `loadState`, `state.shells`.
+- `tabs.js`: `active`, `tabOf`, `currentTab`, `dot`, `row`, `playButton`. `settings.js`: `fillShells`.
+- `i18n.js`: `addText({chave: [en, it, pt]})` para textos novos de uma frente.
+- `applySettings()` emite o evento `settingschange` em `document`.

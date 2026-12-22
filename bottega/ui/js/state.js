@@ -1,0 +1,55 @@
+/* The application data (the content of data.json) and small helpers used everywhere. */
+const state = {
+  data: { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "tray" }, projects: [] },
+  shells: ["PowerShell", "CMD", "Git Bash"], /* replaced by the installed ones at start */
+  loaded: false, /* nothing is saved before the file has been read */
+};
+const $ = id => document.getElementById(id);
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+const uid = () => crypto.randomUUID().replaceAll("-", "");
+
+const allCommands = () => state.data.projects.flatMap(project => project.commands.map(item => ({ item, project, kind: "command" })));
+const allRequests = () => state.data.projects.flatMap(project => project.requests.map(item => ({ item, project, kind: "request" })));
+const findItem = id => allCommands().find(x => x.item.id === id) || allRequests().find(x => x.item.id === id) || null;
+const cwdOf = (project, command) => command.sub ? `${project.path.replace(/\\+$/, "")}\\${command.sub}` : project.path;
+const resolveUrl = (request, project) => request.url.replaceAll("{{base}}", project.base);
+
+/* handlers of the [data-do] buttons; each file adds its own */
+const actions = {};
+
+let noticeTimer = null;
+function notify(message) {
+  $("notice").textContent = message;
+  $("notice").hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => $("notice").hidden = true, 6000);
+}
+
+/* save() redraws at once and writes 300 ms after the last change */
+let saveTimer = null;
+function save() {
+  render();
+  if (!state.loaded) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 300);
+}
+async function flushSave() {
+  if (saveTimer === null) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const error = await api.store.save(state.data);
+  if (error) notify(t(error));
+}
+
+/* reads data.json; also used after an import (then call applySettings() and render()) */
+async function loadState() {
+  const { data, recovered } = await api.store.load();
+  data.settings = { ...state.data.settings, ...data.settings };
+  state.data = data;
+  state.loaded = true;
+  if (recovered) notify(t("dataRecovered"));
+}

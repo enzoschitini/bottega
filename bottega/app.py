@@ -16,6 +16,8 @@ from bottega.web import locked_down_view
 def prepare_environment() -> None:
     """Call before the QApplication exists."""
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+    # Otherwise Qt writes a shader cache under %LOCALAPPDATA%, outside the data folder.
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_DisableShaderDiskCache)
 
 
 # Name on the channel -> module with the factory. Order matters: see bottega.bridges.

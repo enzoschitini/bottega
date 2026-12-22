@@ -28,3 +28,4 @@ testpaths = ["tests"]
 pythonpath = ["."]
 cache_dir = ".cache/pytest"
 addopts = "--basetemp=.cache/tmp"
+faulthandler_timeout = 60  # dumps the stacks if a test hangs

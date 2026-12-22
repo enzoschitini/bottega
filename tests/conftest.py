@@ -11,6 +11,8 @@ from pathlib import Path
 
 # Headless by default; export QT_QPA_PLATFORM=windows to watch the window.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Offscreen has no usable GPU: Chromium loses the context and the run can hang.
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 (Path(__file__).resolve().parent.parent / ".cache").mkdir(exist_ok=True)
 
 import pytest  # noqa: E402

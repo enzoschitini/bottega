@@ -1,4 +1,4 @@
-import os
+from PySide6.QtCore import QCoreApplication, Qt
 
 from helpers import wait_until
 
@@ -86,3 +86,8 @@ def test_runs_when_not_elevated(monkeypatch):
 def test_admin_warning_speaks_the_three_languages():
     for text in ("administrator", "amministratore", "administrador"):
         assert text in main_module.ADMIN_WARNING
+
+
+def test_qt_keeps_no_shader_cache_outside_the_data_folder(qapp):
+    # Without this Qt writes %LOCALAPPDATA%\<app>\cache\qtpipelinecache-*.
+    assert QCoreApplication.testAttribute(Qt.ApplicationAttribute.AA_DisableShaderDiskCache)
