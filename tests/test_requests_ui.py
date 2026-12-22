@@ -213,3 +213,65 @@ def test_texts_follow_the_language(js):
     assert find(js, ".send") == "Enviar" and find(js, ".req .delete") == "Excluir"
     assert find(js, ".res").startswith("Envie")
     assert find(js, "input.url", "placeholder") == "URL, ou cole um curl aqui"
+
+
+def test_send_is_ignored_while_running(js, server):
+    seed(js, server.url, "{{base}}/slow")
+    js("window.sends = 0; const send = api.http.send; api.http.send = (...a) => { sends++; return send(...a); }")
+    click(js, ".send")
+    assert find(js, ".send", "disabled") is True
+    js("restartCommand('r'); views.request.submit(tabOf('r'))")
+    wait_response(js)
+    assert js("sends") == 1
+    assert find(js, ".send", "disabled") is False
+
+
+@pytest.mark.parametrize("selector, value", [("input.url", "{{base}}/other"), ("input.base", "http://127.0.0.1:1"),
+                                             ("textarea.body", "x")])
+def test_editing_cancels_the_wait_for_the_port(js, selector, value):
+    port = free_port()
+    seed(js, f"http://127.0.0.1:{port}", port=port)
+    js(FAKE_START)
+    js("window.sends = 0; const send = api.http.send; api.http.send = (...a) => { sends++; return send(...a); }")
+    click(js, ".send")
+    wait_response(js)
+    click(js, ".res button.solid")
+    assert wait_until(lambda: js("tabOf('r').state") == "run")
+    edit(js, selector, value)
+    assert js("tabOf('r').state") == "idle"
+    server = serve(port)
+    try:
+        js("new Promise(done => setTimeout(done, 1000))")
+        assert js("[sends, tabOf('r').state]") == [1, "idle"]
+    finally:
+        server.close()
+
+
+def test_a_refused_curl_leaves_the_request_alone(js):
+    seed(js, "http://127.0.0.1:8000")
+    js("""{ const data = new DataTransfer(); data.setData('text', 'curl --what 1 http://x');
+        tabOf('r').element.querySelector('input.url')
+          .dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, cancelable: true})) }""")
+    assert wait_until(lambda: js("$('notice').hidden") is False)
+    assert js("$('notice').textContent") == "Could not read this curl command."
+    assert js("state.data.projects[0].requests[0].url") == "{{base}}/users"
+
+
+def test_binary_body_is_not_printed(js, server):
+    seed(js, server.url, "{{base}}/png")
+    click(js, ".send")
+    wait_response(js)
+    assert response_text(js) == "binary, 11 bytes"
+
+
+def test_long_body_shows_only_a_preview(js, server):
+    seed(js, server.url, "{{base}}/big")
+    click(js, ".send")
+    wait_response(js)
+    assert js(f"{TAB}.querySelector('.res pre').textContent.length") == 100000
+    assert "first 100000 characters" in find(js, ".res-head")
+
+
+def test_head_is_a_choice(js):
+    seed(js, "http://127.0.0.1:8000", method="HEAD")
+    assert find(js, "select", "value") == "HEAD"

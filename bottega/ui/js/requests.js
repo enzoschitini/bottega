@@ -2,7 +2,13 @@
 
    A tab keeps: pane (headers | body | curl), view (body | headers), rid (the answer being waited
    for) and response ({status, …} or {error, port}). */
-const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+addText({
+  binaryBody: ["binary, {n} bytes", "binario, {n} byte", "binário, {n} bytes"],
+  previewCut: ["Showing the first {n} characters.", "Sono mostrati i primi {n} caratteri.", "Mostrando os primeiros {n} caracteres."],
+  curlNotRead: ["Could not read this curl command.", "Impossibile leggere questo comando curl.", "Não foi possível ler este comando curl."],
+});
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+const PREVIEW_CHARS = 100000; /* more than this makes the page slow to draw */
 let PORT_TIMEOUT_MS = 30000;
 let ridCount = 0;
 
@@ -19,17 +25,33 @@ function segment(tab, key, items) {
   }));
 }
 
+/* api.js has no wrapper for this slot, and the mock has nothing to cancel */
+const cancelRequest = rid => bridgeObjects.http.cancel?.(rid);
+
 function startWaiting(tab) {
   newRid(tab);
   tab.state = "run";
+  delete tab.waitingFor;
   delete tab.response;
   render();
 }
-function sendRequest(tab) {
+function dispatch(tab) {
   const found = findItem(tab.id);
   if (!found) return;
   startWaiting(tab);
   api.http.send(tab.rid, withBase(found));
+}
+/* one request at a time: asking again while it runs does nothing */
+function sendRequest(tab) {
+  if (tab.state !== "run") dispatch(tab);
+}
+/* an edited request is no longer the one that was waiting for the server */
+function cancelWait(tab) {
+  if (!tab.waitingFor) return;
+  cancelRequest(tab.rid);
+  delete tab.waitingFor;
+  tab.rid = null;
+  tab.state = "idle";
 }
 
 /* runs the command that serves the port (if it is not running), then sends when the port answers */
@@ -38,6 +60,7 @@ async function runAndResend(tab, commandId, port) {
   else await restartCommand(commandId);
   if (tabOf(tab.id) !== tab) return;
   go(tab.id);
+  if (tab.state === "run") return;
   startWaiting(tab);
   tab.waitingFor = port;
   api.http.waitPort(tab.rid, port, PORT_TIMEOUT_MS);
@@ -53,9 +76,9 @@ function createRequestView(tab) {
     field.oninput = edit(field, apply);
     return field;
   };
-  const setItem = key => ({ item }, value) => item[key] = value;
+  const setItem = key => ({ item }, value) => { cancelWait(tab); item[key] = value; };
 
-  const name = bound("input", "grow title", {}, setItem("name"));
+  const name = bound("input", "grow title", {}, ({ item }, value) => item.name = value);
   const method = el("select", {}, ...METHODS.map(m => el("option", { textContent: m })));
   method.onchange = edit(method, setItem("method"));
   const url = bound("input", "grow url", {}, setItem("url"));
@@ -67,11 +90,17 @@ function createRequestView(tab) {
     api.http.fromCurl(text).then(parsed => {
       const found = findItem(tab.id);
       if (!found) return;
-      Object.assign(found.item, parsed ?? { url: text });
+      if (!parsed) return notify(t("curlNotRead"));
+      cancelWait(tab);
+      Object.assign(found.item, parsed);
       save();
     });
   };
-  const base = bound("input", "grow base", {}, ({ project }, value) => project.base = value);
+  const base = bound("input", "grow base", {}, ({ project }, value) => {
+    /* the base is shared by every request of the project */
+    tabs.filter(other => other.kind === "request" && findItem(other.id)?.project === project).forEach(cancelWait);
+    project.base = value;
+  });
   const headers = bound("textarea", "headers", { placeholder: "Authorization: Bearer my-token" }, setItem("headers"));
   const body = bound("textarea", "body", { placeholder: '{ "key": "value" }' }, setItem("body"));
   const curl = el("textarea", { className: "curl", readOnly: true, spellcheck: false });
@@ -114,6 +143,7 @@ function updateRequestView(tab, element) {
   field("input.url").placeholder = t("urlPh");
   field(".delete").textContent = t("delete");
   field(".send").textContent = t("send");
+  field(".send").disabled = tab.state === "run";
 
   const panes = part(element, "panes");
   panes.replaceChildren(...segment(tab, "pane", [["headers", t("headers")], ["body", t("body")], ["curl", "cURL"]]));
@@ -155,8 +185,16 @@ function showResponse(tab, box, project) {
     el("span", { textContent: answer.ms + " ms" }),
     el("span", { textContent: answer.size + " bytes" }));
   if (answer.truncated) head.append(el("span", { className: "cut", textContent: t("truncated") }));
+  let shown = answer.headers;
+  if (tab.view === "body") {
+    shown = answer.binary ? t("binaryBody", { n: answer.size }) : answer.body;
+    if (shown.length > PREVIEW_CHARS) {
+      shown = shown.slice(0, PREVIEW_CHARS);
+      head.append(el("span", { className: "cut", textContent: t("previewCut", { n: PREVIEW_CHARS }) }));
+    }
+  }
   head.append(el("div", { className: "seg" }, ...segment(tab, "view", [["body", t("response")], ["headers", t("headers")]])));
-  box.replaceChildren(head, el("pre", { textContent: tab.view === "body" ? answer.body : answer.headers }));
+  box.replaceChildren(head, el("pre", { textContent: shown }));
 }
 
 registerView("request", {
@@ -166,10 +204,11 @@ registerView("request", {
   status(tab) {
     return tab.state === "run" ? t("sending") : tab.response?.status ? `${t("response")} ${tab.response.status}` : t(tab.response ? "noAnswer" : "notSent");
   },
-  destroy() {},
+  destroy(tab) { if (tab.state === "run") cancelRequest(tab.rid); },
 });
 
 function answered(tab, response) {
+  delete tab.waitingFor;
   tab.response = response;
   tab.state = response.status < 400 ? "done" : "fail";
   render();
@@ -183,7 +222,7 @@ apiReady.then(() => {
   api.http.portReady.connect((rid, ok) => {
     const tab = waitingTab(rid);
     if (!tab) return;
-    if (ok) sendRequest(tab);
+    if (ok) dispatch(tab);
     else answered(tab, { error: "", port: tab.waitingFor });
   });
 });

@@ -4,6 +4,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
 import shiboken6
 
@@ -33,6 +34,26 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, gzip.compress("città".encode()), [("Content-Encoding", "gzip")])
         elif self.path == "/redirect":
             self.reply(307, b"", [("Location", "/users")])
+        elif self.path.startswith("/go?"):  # /go?<status>&<location>
+            status, location = self.path[4:].split("&", 1)
+            self.reply(int(status), b"moved", [("Location", location)])
+        elif self.path == "/loop":
+            self.reply(302, b"", [("Location", "/loop")])
+        elif self.path == "/echo":
+            self.echo()
+        elif self.path == "/png":
+            self.reply(200, b"\x89PNG\r\n\x1a\n\x00\x00\xff", [("Content-Type", "image/png")])
+        elif self.path == "/blob":
+            self.reply(200, b"\xff\xfe\xfd" * 10)
+        elif self.path == "/latin":
+            self.reply(200, "città".encode("latin-1"), [("Content-Type", "text/plain; charset=latin-1")])
+        elif self.path == "/badcharset":
+            self.reply(200, "città".encode(), [("Content-Type", "text/plain; charset=ascii")])
+        elif self.path == "/oddcharset":
+            self.reply(200, "città".encode(), [("Content-Type", "text/plain; charset=base64")])
+        elif self.path == "/hang":
+            time.sleep(5)
+            self.reply(200, b"late")
         elif self.path == "/slow":
             time.sleep(1)
             self.reply(200, b"late")
@@ -40,6 +61,12 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, b"nope")
 
     def do_POST(self):
+        if self.path.startswith("/go?"):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            return self.do_GET()
+        self.echo()
+
+    def echo(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         echo = {"method": self.command, "body": body.decode(),
                 "headers": [[k.lower(), v.encode("latin-1").decode()] for k, v in self.headers.items()]}
@@ -190,3 +217,128 @@ def test_closing_the_window_ends_port_waits(qtbot):
     shiboken6.delete(bridge)
     assert wait_until(lambda: POOL.activeThreadCount() == 0, 5)
     assert time.monotonic() - start < 3
+
+
+SECRETS = "Authorization: Bearer abc\nX-Api-Key: k\nCookie: s=1"
+
+
+@pytest.fixture
+def other():
+    """A second origin."""
+    server = serve()
+    yield server
+    server.close()
+
+
+def echoed(response):
+    echo = json.loads(response["body"])
+    return echo["method"], echo["body"], {name for name, _ in echo["headers"]}
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_same_origin_redirect_keeps_headers_and_cookie(server, status):
+    r = send(req(f"{server.url}/go?{status}&/echo", "GET", SECRETS), "")
+    assert r["status"] in (200, 201)
+    assert {"authorization", "x-api-key", "cookie"} <= echoed(r)[2]
+
+
+def test_redirect_after_post_becomes_get_without_body(server):
+    r = send(req(f"{server.url}/go?303&/echo", "POST", "Content-Type: text/plain\nCookie: s=1", "data"), "")
+    method, body, names = echoed(r)
+    assert (method, body) == ("GET", "")
+    assert "cookie" in names and "content-type" not in names
+
+
+def test_307_repeats_method_and_body_on_the_same_origin(server):
+    r = send(req(f"{server.url}/go?307&/echo", "PUT", SECRETS, "data"), "")
+    assert echoed(r)[:2] == ("PUT", "data")
+
+
+def test_other_origin_gets_no_user_headers(server, other):
+    method, body, names = echoed(send(req(f"{server.url}/go?302&{other.url}/echo", "POST", SECRETS, "data"), ""))
+    assert (method, body) == ("GET", "")
+    assert not {"authorization", "x-api-key", "cookie"} & names
+
+
+def test_body_is_not_resent_to_another_origin(server, other):
+    r = send(req(f"{server.url}/go?307&{other.url}/echo", "POST", SECRETS, "data"), "")
+    assert r["status"] == 307 and r["body"] == "moved"
+
+
+def test_headers_stay_dropped_after_coming_back(server, other):
+    url = f"{server.url}/go?302&{other.url}/go?302&{server.url}/echo"
+    assert "authorization" not in echoed(send(req(url, headers=SECRETS), ""))[2]
+
+
+def test_redirect_loop_and_bad_location(server):
+    assert "redirect" in send(req(server.url + "/loop"), "")["error"]
+    assert "error" in send(req(server.url + "/go?302&ftp://127.0.0.1/x"), "")
+
+
+@pytest.mark.parametrize("before, after, trusted", [
+    ("http://a.test/x", "http://a.test:80/y", True), ("http://a.test", "https://a.test/y", True),
+    ("https://a.test", "http://a.test", False), ("http://a.test", "http://b.test", False),
+    ("http://a.test:1", "http://a.test:2", False), ("http://a.test", "https://b.test", False),
+])
+def test_which_redirects_keep_the_headers(before, after, trusted):
+    assert http._keeps_headers(httpx.URL(before), httpx.URL(after)) is trusted
+
+
+def test_refused_port_is_the_one_that_refused(server):
+    port = free_port()
+    r = send(req(f"{server.url}/go?302&http://127.0.0.1:{port}/"), "")
+    assert r["port"] == port
+
+
+@pytest.mark.parametrize("host, local", [
+    ("localhost", True), ("api.localhost", True), ("127.0.0.1", True), ("127.8.0.1", True), ("::1", True),
+    ("0.0.0.0", True), ("::", True), ("::ffff:127.0.0.1", True), ("10.0.0.1", False), ("example.test", False),
+])
+def test_local_addresses_skip_the_proxy(host, local):
+    assert http._is_local(host) is local
+
+
+@pytest.mark.parametrize("path", ["/png", "/blob"])
+def test_binary_body(server, path):
+    r = send(req(server.url + path), "")
+    assert r["binary"] is True and r["body"] == "" and r["size"] > 0
+
+
+@pytest.mark.parametrize("path", ["/latin", "/badcharset", "/oddcharset"])
+def test_charsets(server, path):
+    r = send(req(server.url + path), "")
+    assert r["body"] == "città" and r["binary"] is False
+
+
+def test_send_stops_following_when_cancelled(server):
+    cancelled = threading.Event()
+    cancelled.set()
+    assert "error" in send(req(f"{server.url}/go?302&/echo"), "", cancelled=cancelled)
+
+
+def test_bridge_cancels_one_request(qtbot, server):
+    bridge = HttpBridge()
+    answers, ready = [], []
+    bridge.response.connect(lambda rid, text: answers.append(rid))
+    bridge.portReady.connect(lambda rid, ok: ready.append(rid))
+    bridge.send("a", json.dumps(req(server.url + "/hang")))
+    bridge.waitPort("b", free_port(), 30000)
+    bridge.cancel("a")
+    bridge.cancel("b")
+    bridge.cancel("unknown")
+    assert wait_until(lambda: POOL.activeThreadCount() == 0, 2)
+    qtbot.wait(100)
+    assert answers == [] and ready == []
+
+
+def test_closing_the_window_does_not_wait_for_requests(qtbot, server):
+    bridge = HttpBridge()
+    bridge.send("a", json.dumps(req(server.url + "/hang")))
+    start = time.monotonic()
+    shiboken6.delete(bridge)
+    assert wait_until(lambda: POOL.activeThreadCount() == 0, 5)
+    assert time.monotonic() - start < 2
+
+
+def test_bridge_curl_of_an_unknown_method_is_empty():
+    assert HttpBridge().toCurl(json.dumps(req("http://127.0.0.1", "GET; calc"))) == ""
