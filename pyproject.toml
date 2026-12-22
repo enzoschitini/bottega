@@ -1,0 +1,30 @@
+[project]
+name = "bottega"
+version = "0.1.0"
+description = "Run and organise the commands and API requests of your projects"
+requires-python = ">=3.15"
+dependencies = [
+    "httpx>=0.28",
+    "pyside6>=6.12",
+    "pywinpty>=3.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyinstaller>=6",
+    "pytest>=8",
+    "pytest-qt>=4.4",
+]
+
+[tool.uv]
+# Everything stays inside the project folder; only the installed Python is used.
+cache-dir = ".cache/uv"
+python-preference = "only-system"
+python-downloads = "never"
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+cache_dir = ".cache/pytest"
+addopts = "--basetemp=.cache/tmp"
