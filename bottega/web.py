@@ -18,7 +18,7 @@ from PySide6.QtWebEngineCore import (
     QWebEngineUrlSchemeHandler,
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from bottega.paths import UI_DIR
 
@@ -89,10 +89,11 @@ class Page(QWebEnginePage):
         return None
 
     def javaScriptConfirm(self, origin, message):
-        from PySide6.QtWidgets import QMessageBox
-
-        answer = QMessageBox.question(self.parent(), "Bottega", message)
-        return answer == QMessageBox.StandardButton.Yes
+        buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        box = QMessageBox(QMessageBox.Icon.Question, "Bottega", "", buttons, self.parent())
+        box.setTextFormat(Qt.TextFormat.PlainText)  # names from imported data are not markup
+        box.setText(message)
+        return box.exec() == QMessageBox.StandardButton.Yes
 
     def javaScriptConsoleMessage(self, level, message, line, source):
         self.console.append(f"{level.name} {Path(source).name}:{line} {message}")

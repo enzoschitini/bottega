@@ -157,7 +157,7 @@ def test_language_theme_and_size(seeded):
 
 def test_every_text_exists_in_three_languages(js):
     assert js("Object.entries(TEXT).filter(([k, v]) => v.length !== 3 || v.some(s => !s)).map(([k]) => k)") == []
-    for key in ["exportData", "importData", "confirmImport", "cwd_missing", "shell_missing", "start_failed",
+    for key in ["exportData", "importData", "confirmImport", "cwd_missing", "cwd_unc", "shell_missing", "start_failed",
                 "save_failed", "request_failed", "dataRecovered", "import_invalid", "truncated"]:
         assert js(f"key => 0, TEXT[{key!r}] !== undefined") is True, key
     assert js("t('request_failed', {x: 'boom'})") == "Request failed: boom"

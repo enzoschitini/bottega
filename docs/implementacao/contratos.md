@@ -36,7 +36,7 @@ Cada classe é um `QObject` em `bottega/bridges/`, registrado no `QWebChannel` c
 | `http` | `HttpBridge()` | `send(rid, json_request)`; `waitPort(rid, port, timeout_ms)`; `cancel(rid)`; `toCurl(json_request) -> str`; `fromCurl(text) -> str` | `response(str rid, str json)`; `portReady(str rid, bool ok)` |
 | `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()`; `flushed()` | nenhum |
 
-Retorno `str` de `start` e `save`: `""` em caso de sucesso, ou um código de erro (`"cwd_missing"`, `"shell_missing"`, `"start_failed"`, `"save_failed"`), que também é chave de tradução.
+Retorno `str` de `start` e `save`: `""` em caso de sucesso, ou um código de erro (`"cwd_missing"`, `"shell_missing"`, `"start_failed"`, `"save_failed"` e, só para CMD numa pasta de rede `\\servidor\pasta`, `"cwd_unc"`), que também é chave de tradução.
 
 Em `HttpBridge`, `json_request` é a requisição mais o campo `base` do projeto; `fromCurl` devolve `""` se o texto não for um curl.
 
@@ -44,7 +44,7 @@ O JSON do sinal `response` é `{status, reason, ms, size, headers, body, binary,
 
 `recovered` indica que o backup substituiu um arquivo danificado; `lost`, que havia dados danificados e nada para restaurar (o arquivo fica guardado como `*.corrupt-*`).
 
-`flushed()` é a resposta da página a `flushBeforeQuit()`, chamada pelo Python ao sair por Alt+F4 ou pela bandeja: grava o que estava pendente. A saída espera no máximo 1 s.
+`flushed()` é a resposta da página a `flushBeforeQuit()`, chamada pelo Python ao sair por Alt+F4 ou pela bandeja: grava o que estava pendente. A saída espera no máximo 1 s. Se a última gravação falhou (`StoreBridge.failed`), o app pergunta antes de sair; respondendo "não", continua aberto e a página segue tentando gravar.
 
 `exportData` devolve `""`, `"cancelled"` ou `"save_failed"`; `importData` devolve `""`, `"cancelled"`, `"import_invalid"` ou `"save_failed"` (arquivo válido, mas o disco não gravou). `pickFolder` abre o seletor de pastas e devolve o caminho, ou `""` se cancelado (acrescentado na onda 0 para a tarefa 2.3).
 

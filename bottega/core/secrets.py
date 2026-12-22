@@ -16,12 +16,14 @@ from pathlib import Path
 
 import httpx
 
-SENSITIVE = r"^(authorization|cookie|proxy-authorization|.*(token|secret|api-?key).*)$"
+SENSITIVE = r"^(cookie|.*(auth|password|credential|session|token|secret|api-?key).*|.*[-_]key)$"
 PLACEHOLDER = "{{secret}}"
 
 # "  Name :  value  " -> everything before the value, name, value, trailing blanks
 _HEADER = re.compile(r"^(\s*([^:\s][^:]*?)\s*:[ \t]*)(.*?)(\s*)$")
 _UI_FORBIDDEN = 0x1
+# Another program (an antivirus, the search indexer) may hold the file for an instant.
+_REPLACE_PAUSES = (0.02, 0.05, 0.1, 0.2)
 # The same rule as the sender: "localhost:8000/x" means http.
 _BARE_LOCAL = re.compile(r"(localhost|127\.0\.0\.1)(:\d+)?([/?#]|$)", re.IGNORECASE)
 
@@ -34,7 +36,14 @@ def atomic_write(path: Path, content: bytes) -> None:
             file.write(content)
             file.flush()
             os.fsync(file.fileno())
-        os.replace(temporary, path)
+        for pause in _REPLACE_PAUSES:
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                time.sleep(pause)
+        else:
+            os.replace(temporary, path)
     finally:
         Path(temporary).unlink(missing_ok=True)
 

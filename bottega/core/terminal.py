@@ -11,8 +11,10 @@ ended by the application afterwards.
 """
 
 import base64
+import contextlib
 import ctypes
 import os
+import sys
 import threading
 import time
 import winreg
@@ -23,6 +25,12 @@ import winpty
 
 SHELLS: tuple[str, ...] = ("PowerShell", "CMD", "Git Bash")
 
+# The user's profile runs before the command and may change folder: go back, or run nothing.
+_POWERSHELL_ENTER = (
+    "try { Microsoft.PowerShell.Management\\Set-Location -LiteralPath $env:BOTTEGA_CWD -ErrorAction Stop }\n"
+    "catch { Write-Host $_; exit 1 }\n"
+    "$env:BOTTEGA_CWD = $null\n"
+)
 # The exit code of a PowerShell script must be that of the command it ran.
 _POWERSHELL_EXIT = "\nif ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }"
 # Sessions opened by the application do not add to the user's PowerShell history file.
@@ -38,7 +46,11 @@ _DRAIN_IDLE = 0.2  # silence after the process has ended that means all output w
 _DRAIN_LIMIT = 5.0  # a child that keeps printing must not keep the session open for ever
 _GIT_BASH_INIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gitbash.sh").replace("\\", "/")
 # The command is read from the environment: MSYS drops backslashes of the command line.
-_GIT_BASH_COMMAND = '. "$BOTTEGA_INIT"; eval "unset BOTTEGA_INIT BOTTEGA_CMD\n$BOTTEGA_CMD"'
+_GIT_BASH_COMMAND = ('. "$BOTTEGA_INIT"; builtin cd -- "$BOTTEGA_CWD" || exit 1; '
+                     'eval "unset BOTTEGA_INIT BOTTEGA_CMD BOTTEGA_CWD\n$BOTTEGA_CMD"')
+# The virtual environment the application itself is developed in.
+_OWN_VENV = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                         ".venv", "Scripts")
 
 
 class TerminalError(Exception):
@@ -110,7 +122,7 @@ def build_cmdline(shell: str, command: str) -> tuple[str, str | None]:
     if shell == "PowerShell":
         if not command:
             return program, _POWERSHELL_INTERACTIVE
-        script = (command + _POWERSHELL_EXIT).encode("utf-16-le")
+        script = (_POWERSHELL_ENTER + command + _POWERSHELL_EXIT).encode("utf-16-le")
         return program, "-NoLogo -EncodedCommand " + base64.b64encode(script).decode("ascii")
     if shell == "CMD":
         # /s strips exactly the outer quotes: the command reaches cmd.exe as it was typed.
@@ -120,15 +132,48 @@ def build_cmdline(shell: str, command: str) -> tuple[str, str | None]:
     return program, f"--noprofile --rcfile {_quote_argument(_GIT_BASH_INIT)} -i"
 
 
-def _environment(shell: str, command: str) -> str:
+def _same_folder(path: str) -> str:
+    return os.path.normcase(os.path.normpath(path.strip('"')))
+
+
+def _remove_own_settings(env: dict[str, str]) -> None:
+    """Take out what belongs to the application's process, not to the user's commands."""
+    venvs = [_OWN_VENV]
+    if active := env.pop("VIRTUAL_ENV", None):
+        venvs.append(os.path.join(active, "Scripts"))
+    unwanted = {_same_folder(folder) for folder in venvs}
+    bundle = None
+    if getattr(sys, "frozen", False):
+        # Set by PyInstaller's bootloader and hooks: they point into the package.
+        for name in list(env):
+            if name in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH") or name.startswith("_PYI_"):
+                del env[name]
+        bundle = _same_folder(sys._MEIPASS)
+
+    def keep(entry: str) -> bool:
+        if not entry:
+            return True
+        folder = _same_folder(entry)
+        inside = bundle is not None and (folder == bundle or folder.startswith(bundle + os.sep))
+        return folder not in unwanted and not inside
+
+    if "PATH" in env:
+        env["PATH"] = os.pathsep.join(filter(keep, env["PATH"].split(os.pathsep)))
+
+
+def _environment(shell: str, command: str, cwd: str) -> str:
     env = dict(os.environ)
+    _remove_own_settings(env)
+    if command and shell == "PowerShell":
+        env["BOTTEGA_CWD"] = cwd
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
     if shell == "Git Bash":
         env["CHERE_INVOKING"] = "1"  # the profile must not leave the project folder
         env.update(HISTFILE="/dev/null", LESSHISTFILE="-")
         if command:
-            env.update(BOTTEGA_INIT=_GIT_BASH_INIT, BOTTEGA_CMD=command)
+            env.update(BOTTEGA_INIT=_GIT_BASH_INIT, BOTTEGA_CMD=command,
+                       BOTTEGA_CWD=cwd.replace("\\", "/"))
     return "".join(f"{key}={value}\0" for key, value in env.items())
 
 
@@ -222,6 +267,8 @@ class _Win32:
         self._next = _function(k, "Process32NextW", boolean, handle, entry)
         self.close = _function(k, "CloseHandle", boolean, handle)
         self._ctrl_handler = _function(k, "SetConsoleCtrlHandler", boolean, pointer, boolean)
+        self.get_dll_folder = _function(k, "GetDllDirectoryW", dword, dword, wintypes.LPWSTR)
+        self.set_dll_folder = _function(k, "SetDllDirectoryW", boolean, wintypes.LPCWSTR)
 
     def enable_ctrl_c(self) -> None:
         """A parent that ignores Ctrl+C passes that on to its children; undo it before spawning."""
@@ -330,6 +377,23 @@ class _Win32:
 win32 = _Win32()
 
 
+@contextlib.contextmanager
+def _default_dll_folder():
+    """A packaged application points the DLL search at its own folder, and processes started
+    by it inherit that: give them the normal search, then put ours back."""
+    if not getattr(sys, "frozen", False):
+        yield
+        return
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = win32.get_dll_folder(len(buffer), buffer)
+    win32.set_dll_folder(None)
+    try:
+        yield
+    finally:
+        if length:
+            win32.set_dll_folder(buffer.value)
+
+
 # --- sessions -----------------------------------------------------------------------------
 
 
@@ -361,8 +425,11 @@ class TerminalManager:
         program, arguments = build_cmdline(shell, command)
         if not cwd or not os.path.isdir(cwd):
             raise TerminalError("cwd_missing", cwd)
+        folder = os.path.abspath(cwd)
+        if shell == "CMD" and folder.startswith("\\\\"):  # it would run in C:\\Windows instead
+            raise TerminalError("cwd_unc", cwd)
         self.kill(sid)
-        session = self._spawn(sid, shell, program, arguments, os.path.abspath(cwd), command,
+        session = self._spawn(sid, shell, program, arguments, folder, command,
                               max(cols, 2), max(rows, 1))
         session.thread = threading.Thread(target=self._read, args=(session,), daemon=True)
         with self._lock:
@@ -376,7 +443,8 @@ class TerminalManager:
             job = win32.create_job()
             pty = winpty.PTY(cols, rows, backend=winpty.Backend.ConPTY)
             win32.enable_ctrl_c()
-            pty.spawn(program, cmdline=arguments, cwd=cwd, env=_environment(shell, command))
+            with _default_dll_folder():
+                pty.spawn(program, cmdline=arguments, cwd=cwd, env=_environment(shell, command, cwd))
             # The PTY holds a handle of its own, so this number is still the shell's.
             process = win32.open_process(pty.pid)
             if not process:

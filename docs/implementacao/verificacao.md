@@ -50,7 +50,12 @@ Como ler a coluna "Como": **teste** = `uv run pytest`; **exe** = o executável g
 | 6. Sem inicialização automática, serviço, `PATH` ou associação | ok |
 | 7. Pasta e `.zip`, sem instalador | ok |
 
-Fora do controle do app: os seletores de arquivo do Windows podem guardar no registro as pastas usadas; os programas que os seus comandos chamam gravam o que sempre gravam.
+Os seletores de arquivo e de pasta são os do Windows, chamados por `ctypes` (`bottega/dialogs.py`) com a opção de não acrescentar aos recentes; o app não grava nada no registro (o `QFileDialog` do Qt gravava um histórico em `HKCU\Software\QtProject`, e não é mais usado).
+
+Fora do controle do app: o próprio Windows ainda pode registrar as pastas usadas recentemente nesses seletores; os programas que os seus comandos chamam gravam o que sempre gravam.
+
+## Cabeçalhos protegidos
+Vão cifrados para `data/secrets.dat` os valores de: `Cookie`; qualquer cabeçalho cujo nome contenha `auth` (inclui `Authorization` e `Proxy-Authorization`), `password`, `credential`, `session`, `token`, `secret`, `apikey` ou `api-key`; e os terminados em `-key` ou `_key`. Maiúsculas não importam. Os demais ficam em texto puro no `data.json`. Um valor que passou a ser protegido sai do `data.json` na próxima gravação; a cópia anterior (`data.json.bak`) só na seguinte.
 
 ## Executável
 
@@ -73,6 +78,7 @@ O script recusa recompilar se existir `dist/Bottega/data`, para não apagar dado
 6. O `.zip` extraído em outra máquina sem Python (SmartScreen pode avisar: o executável não é assinado).
 
 ## Conhecido e adiado
+- O CMD não trabalha em pasta de rede (`\\servidor\pasta`): o app recusa e sugere PowerShell, Git Bash ou uma unidade mapeada.
 - `-d @arquivo` de um `curl` envia o texto `@arquivo`; `-d` não acrescenta `Content-Type` sozinho.
 - O `curl` copiado leva os cabeçalhos com o token, e usa aspas de bash (não cola no CMD).
 - Cabeçalhos são cifrados; token na URL, no corpo ou no comando fica em texto puro.

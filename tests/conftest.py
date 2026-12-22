@@ -19,6 +19,7 @@ import pytest  # noqa: E402
 
 # Must be imported before pytest-qt creates the QApplication (QtWebEngine requirement).
 from bottega import app as bottega_app  # noqa: E402
+from bottega import dialogs  # noqa: E402
 
 from helpers import page_is_ready, run_js, wait_until  # noqa: E402
 
@@ -31,6 +32,12 @@ def data_dir(tmp_path, monkeypatch) -> Path:
     path = tmp_path / "data"
     monkeypatch.setenv("BOTTEGA_DATA_DIR", str(path))
     return path
+
+
+@pytest.fixture(autouse=True)
+def no_real_dialogs(monkeypatch):
+    """A file dialog would block the run: every one is cancelled before it appears."""
+    monkeypatch.setattr(dialogs, "_show", lambda dialog, owner: False)
 
 
 def _wait_ready(view):

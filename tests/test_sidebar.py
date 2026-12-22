@@ -1,7 +1,8 @@
 import json
 
 import pytest
-from PySide6.QtWidgets import QFileDialog
+
+from bottega import dialogs as windows_dialogs
 
 from helpers import wait_until
 
@@ -10,9 +11,9 @@ from helpers import wait_until
 def dialogs(monkeypatch):
     """No test opens a real dialog: each one answers with what is in this dict."""
     answers = {"save": "", "open": "", "folder": ""}
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (answers["save"], ""))
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (answers["open"], ""))
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: answers["folder"])
+    monkeypatch.setattr(windows_dialogs, "save_file", lambda *a: answers["save"])
+    monkeypatch.setattr(windows_dialogs, "open_file", lambda *a: answers["open"])
+    monkeypatch.setattr(windows_dialogs, "pick_folder", lambda *a: answers["folder"])
     return answers
 
 

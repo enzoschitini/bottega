@@ -112,6 +112,7 @@ const TEXT = {
   "importData": ["Import data", "Importa dati", "Importar dados"],
   "confirmImport": ["Replace all current data?", "Sostituire tutti i dati attuali?", "Substituir todos os dados atuais?"],
   "cwd_missing": ["Project folder not found.", "Cartella del progetto non trovata.", "Pasta do projeto não encontrada."],
+  "cwd_unc": ["CMD cannot work in a network folder. Use PowerShell, Git Bash or a mapped drive.", "CMD non può lavorare in una cartella di rete. Usa PowerShell, Git Bash o un'unità di rete mappata.", "O CMD não funciona em uma pasta de rede. Use PowerShell, Git Bash ou uma unidade mapeada."],
   "shell_missing": ["This terminal is not installed.", "Questo terminale non è installato.", "Este terminal não está instalado."],
   "start_failed": ["Could not start the process.", "Impossibile avviare il processo.", "Não foi possível iniciar o processo."],
   "save_failed": ["Could not save your data.", "Impossibile salvare i dati.", "Não foi possível salvar os dados."],

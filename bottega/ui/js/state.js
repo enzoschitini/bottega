@@ -29,20 +29,37 @@ function notify(message, ms = 6000) {
   noticeTimer = setTimeout(() => $("notice").hidden = true, ms);
 }
 
-/* save() redraws at once and writes 300 ms after the last change */
-let saveTimer = null;
+/* save() redraws at once and writes 300 ms after the last change. What could not be written is
+   tried again until it is. */
+let saveTimer = null, changes = 0, written = 0;
+let SAVE_RETRY_MS = 5000;
 function save() {
   render();
   if (!state.loaded) return;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushSave, 300);
+  changes++;
+  saveLater(300);
 }
-async function flushSave() {
-  if (saveTimer === null) return;
+function saveLater(ms) {
   clearTimeout(saveTimer);
-  saveTimer = null;
+  saveTimer = setTimeout(flushSave, ms);
+}
+/* writes what is not on disk yet; -> "" or the error code */
+async function flushSave() {
+  clearTimeout(saveTimer);
+  if (written === changes) return "";
+  const version = changes;
   const error = await api.store.save(state.data);
-  if (error) notify(t(error));
+  if (!error) written = Math.max(written, version);
+  else {
+    notify(t(error));
+    saveLater(SAVE_RETRY_MS);
+  }
+  return error;
+}
+/* the data on disk has just replaced the one on screen: nothing of the latter is written */
+function forgetChanges() {
+  clearTimeout(saveTimer);
+  written = changes;
 }
 
 /* asked by the application when it is quitting from outside the page (Alt+F4, tray) */

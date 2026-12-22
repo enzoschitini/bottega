@@ -192,7 +192,7 @@ Object.assign(actions, {
     if (chosen) field.value = chosen;
   },
   exportData: async () => {
-    await flushSave();
+    if (await flushSave()) return; /* the file would not have the latest changes */
     const result = await api.store.exportData();
     if (result !== "cancelled") notify(t(result || "exported"));
   },
@@ -200,14 +200,16 @@ Object.assign(actions, {
   importData: async () => {
     const warning = runningCommands() ? " " + t("importStops") : "";
     if (!confirm(t("confirmImport") + warning)) return;
-    await flushSave();
+    if (await flushSave()) return; /* what could not be written would be lost */
     const error = await api.store.importData();
     if (error === "cancelled") return;
     if (error) return notify(t(error));
-    clearTimeout(saveTimer); /* a pending save would write the old data over the imported one */
-    saveTimer = null;
+    forgetChanges(); /* a pending save would write the old data over the imported one */
     $("setDialog").close();
-    for (const tab of tabs) delete tab.draft;
+    for (const tab of tabs) {
+      delete tab.draft;
+      if (tab.kind === "request") cancelWait(tab); /* it must not send the imported request */
+    }
     await loadState();
     applySettings();
     render();

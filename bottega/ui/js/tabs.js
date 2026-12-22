@@ -111,7 +111,11 @@ function dot(id) {
 }
 function row(className, onclick, ...children) {
   const node = el("div", { className: "row " + className, tabIndex: 0, onclick }, ...children);
-  node.onkeydown = e => { if (e.key === "Enter" && e.target === node) onclick(); };
+  node.onkeydown = e => {
+    if (e.key !== "Enter" || e.target !== node) return;
+    e.preventDefault(); /* the terminal that takes the focus must not receive this Enter */
+    onclick();
+  };
   return node;
 }
 function playButton(className, command) {
@@ -128,7 +132,7 @@ function renderTabs() {
       el("button", { className: "x", textContent: "✕", ariaLabel: t("close") + ": " + name, onclick: e => { e.stopPropagation(); closeTab(s.id); } }),
       el("span", { className: "name", textContent: name }),
       dot(s.id));
-    node.onkeydown = e => { if (e.key === "Enter" && e.target === node) go(s.id); };
+    node.onkeydown = e => { if (e.key === "Enter" && e.target === node) { e.preventDefault(); go(s.id); } };
     return node;
   }));
   $("tabs").hidden = !tabs.length;

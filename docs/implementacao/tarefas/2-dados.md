@@ -50,7 +50,7 @@ def test_import_keeps_a_copy_of_previous_data(tmp_path):
 **Arquivos:** `core/secrets.py`, `tests/test_secrets.py`
 **Produz:**
 ```python
-SENSITIVE = r"^(authorization|cookie|proxy-authorization|.*(token|secret|api-?key).*)$"   # sem diferenciar maiúsculas
+SENSITIVE = r"^(cookie|.*(auth|password|credential|session|token|secret|api-?key).*|.*[-_]key)$"   # sem diferenciar maiúsculas
 class SecretVault:                      # SecretVault(data_dir); arquivo secrets.dat cifrado com DPAPI (CryptProtectData via ctypes), chave f"{request_id}:{header.lower()}"
     def strip(self, data: dict) -> dict      # guarda os valores e põe "{{secret}}" no lugar
     def restore(self, data: dict) -> dict    # devolve os valores; ausente vira ""

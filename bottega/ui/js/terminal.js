@@ -65,7 +65,8 @@ function clipboardKeys(term, event) {
 }
 
 function createTerminal(tab) {
-  const term = new Terminal({ ...terminalOptions(), cursorBlink: true, scrollback: 5000 });
+  /* links printed by a program (OSC 8) open nothing: the default asks and opens a window */
+  const term = new Terminal({ ...terminalOptions(), cursorBlink: true, scrollback: 5000, linkHandler: { activate: () => {} } });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.attachCustomKeyEventHandler(event => clipboardKeys(term, event));

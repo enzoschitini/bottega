@@ -14,7 +14,7 @@ from typing import Protocol
 from PySide6.QtCore import QEvent, QLockFile, QObject, QPoint, QRect, QSettings, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon, QWidget
 
 from bottega.paths import UI_DIR, default_data_dir
 
@@ -33,6 +33,9 @@ TEXTS = {
             "1 comando continua rodando."),
     "many": ("{n} commands are still running.", "{n} comandi sono ancora in esecuzione.",
              "{n} comandos continuam rodando."),
+    "unsaved": ("Your last changes could not be saved. Quit anyway and lose them?",
+                "Impossibile salvare le ultime modifiche. Uscire comunque e perderle?",
+                "Não foi possível salvar as últimas alterações. Sair mesmo assim e perdê-las?"),
 }
 LANGS = ("en", "it", "pt")
 
@@ -80,6 +83,10 @@ class WindowController(QObject):
         self._finished = False
         # asks the page to save; it answers by calling flushed()
         self.request_flush: Callable[[], None] | None = None
+        self.save_failed: Callable[[], bool] = lambda: False
+        self._asking = False
+        self._deadline = QTimer(self, singleShot=True)
+        self._deadline.timeout.connect(self._finish_quit)
         self._session_closing = False  # Windows is closing the windows to log off
         self._restored = False
         self._normal: QRect | None = None  # geometry before the last maximize
@@ -193,16 +200,34 @@ class WindowController(QObject):
         if self.request_flush is None:
             self._finish_quit()
             return
-        QTimer.singleShot(FLUSH_TIMEOUT_MS, self, self._finish_quit)
+        self._deadline.start(FLUSH_TIMEOUT_MS)
         self.request_flush()
 
     def flushed(self) -> None:
         if self._quitting:
             self._finish_quit()
 
+    def confirm_unsaved(self) -> bool:
+        """True if the user accepts to quit and lose what could not be saved."""
+        buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        box = QMessageBox(QMessageBox.Icon.Warning, "Bottega", self._text("unsaved"), buttons, self.view)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
     def _finish_quit(self) -> None:
-        if self._finished:
+        if self._finished or self._asking:
             return
+        self._deadline.stop()
+        if self.save_failed():
+            self._asking = True  # the dialog runs events: the page may answer meanwhile
+            try:
+                leave = self.confirm_unsaved()
+            finally:
+                self._asking = False
+            if not leave:
+                self._quitting = False
+                self.show_window()
+                return
         self._finished = True
         if self.sessions is not None:
             self.sessions.kill_all()

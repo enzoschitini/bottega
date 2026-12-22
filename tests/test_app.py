@@ -4,9 +4,10 @@ import json
 
 import pytest
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QFileDialog, QSystemTrayIcon
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from bottega import app as bottega_app
+from bottega import dialogs
 
 from helpers import page_is_ready, run_js, wait_until
 
@@ -74,8 +75,8 @@ def open_settings(js):
 
 def test_export_and_import_buttons(js, tmp_path, monkeypatch):
     target = tmp_path / "exported.json"
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(target), ""))
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (str(target), ""))
+    monkeypatch.setattr(dialogs, "save_file", lambda *a: str(target))
+    monkeypatch.setattr(dialogs, "open_file", lambda *a: str(target))
     js("""state.data.projects = [{id:'p', name:'Kept', path:'C:/', base:'', open:true,
         folders:[], commands:[], requests:[]}]; save()""")
     open_settings(js)

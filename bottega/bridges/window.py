@@ -50,6 +50,9 @@ def create(context):
     terminal = context.bridges.get("terminal")
     sessions = terminal.manager if terminal is not None else None
     controller = WindowController(context.view, sessions, data_dir=context.data_dir)
+    store = context.bridges.get("store")
+    if store is not None:
+        controller.save_failed = lambda: store.failed
     if hasattr(context.view, "page"):
         controller.request_flush = lambda: context.view.page().runJavaScript("flushBeforeQuit()")
     return WindowBridge(controller, context.view)

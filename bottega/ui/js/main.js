@@ -33,7 +33,11 @@ function results() {
   if (!$("results").children.length) $("results").append(el("p", { textContent: t("noResults") }));
 }
 $("q").oninput = results;
-$("q").onkeydown = e => { if (e.key === "Enter") $("results").querySelector(".row")?.click(); };
+$("q").onkeydown = e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault(); /* the terminal that takes the focus must not receive this Enter */
+  $("results").querySelector(".row")?.click();
+};
 $("searchDialog").onclick = e => { if (e.target === $("searchDialog")) $("searchDialog").close(); };
 
 Object.assign(actions, {

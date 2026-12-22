@@ -45,6 +45,7 @@ function sendRequest(tab) {
 }
 /* an edited request is no longer the one that was waiting for the server */
 function cancelWait(tab) {
+  tab.cancellations = (tab.cancellations || 0) + 1; /* also for a resend still starting the server */
   if (!tab.waitingFor) return;
   api.http.cancel(tab.rid);
   delete tab.waitingFor;
@@ -54,9 +55,10 @@ function cancelWait(tab) {
 
 /* runs the command that serves the port (if it is not running), then sends when the port answers */
 async function runAndResend(tab, commandId, port) {
+  const cancellations = tab.cancellations;
   if (tabOf(commandId)?.state === "run") runCommand(commandId);
   else await restartCommand(commandId);
-  if (tabOf(tab.id) !== tab) return;
+  if (tabOf(tab.id) !== tab || tab.cancellations !== cancellations) return;
   go(tab.id);
   if (tab.state === "run") return;
   startWaiting(tab);

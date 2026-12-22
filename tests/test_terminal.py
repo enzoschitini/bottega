@@ -5,11 +5,14 @@ a temporary HOME.
 """
 
 import base64
+import ctypes
+import os
 import socket
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -129,7 +132,7 @@ def test_command_lines(monkeypatch):
     program, args = build_cmdline("PowerShell", "dir")
     assert args.startswith("-NoLogo -EncodedCommand ")
     script = base64.b64decode(args.split()[-1]).decode("utf-16-le")
-    assert script.startswith("dir\nif ($?) { exit 0 }")
+    assert "\ndir\nif ($?) { exit 0 }" in script and "Set-Location" in script.split("\ndir\n")[0]
 
 
 def test_interactive_powershell_does_not_save_history(monkeypatch):
@@ -401,3 +404,114 @@ def test_failing_to_contain_the_process_stops_it(manager, monkeypatch, tmp_path)
         manager.start("s", "CMD", str(tmp_path), "ping -n 60 127.0.0.1")
     assert error.value.code == "start_failed"
     assert seen and manager.running_count() == 0
+
+
+@pytest.mark.parametrize("folder", [r"\\server\share\project", "//server/share"])
+def test_cmd_refuses_a_network_folder(manager, monkeypatch, folder):
+    """CMD would silently run in C:\\Windows instead."""
+    monkeypatch.setattr(terminal.os.path, "isdir", lambda path: True)
+    spawned = []
+    monkeypatch.setattr(manager, "_spawn", lambda *a: spawned.append(a))
+    for command in ("dir", ""):
+        with pytest.raises(TerminalError) as error:
+            manager.start("s", "CMD", folder, command)
+        assert error.value.code == "cwd_unc"
+    assert spawned == []
+
+
+def powershell_profile(monkeypatch, profile):
+    """Run ``profile`` before the script, as a profile file would (the user's are not ours)."""
+    real = terminal.build_cmdline
+
+    def with_profile(shell, command):
+        program, arguments = real(shell, command)
+        head, encoded = arguments.rsplit(" ", 1)
+        script = profile + "\n" + base64.b64decode(encoded).decode("utf-16-le")
+        return program, f"{head} {base64.b64encode(script.encode('utf-16-le')).decode('ascii')}"
+
+    monkeypatch.setattr(terminal, "build_cmdline", with_profile)
+
+
+@pytest.mark.parametrize("name", ["pasta com espaço", "it's [1] & ‘x’ $y"])
+def test_powershell_returns_to_the_folder_after_the_profile(run, monkeypatch, tmp_path, name):
+    folder = tmp_path / name
+    folder.mkdir()
+    (folder / "marker.txt").write_text("in-the-folder", encoding="utf-8")
+    powershell_profile(monkeypatch, "Set-Location -LiteralPath $env:SystemRoot")
+    out, code = run("PowerShell", "cat marker.txt; echo \"left:[$env:BOTTEGA_CWD]\"", folder)
+    assert "in-the-folder" in out and "left:[]" in out and code == 0, out
+
+
+def test_powershell_does_not_run_outside_the_folder(run, monkeypatch, tmp_path):
+    powershell_profile(monkeypatch, "$env:BOTTEGA_CWD = Join-Path $env:BOTTEGA_CWD 'gone'")
+    out, code = run("PowerShell", "echo ('should' + '-not-run')", tmp_path)
+    assert "should-not-run" not in out and code != 0, out
+
+
+@pytest.mark.parametrize("name", ["pasta com espaço", "it's [1] & $y"])
+def test_git_bash_returns_to_the_folder_after_the_profile(run, home, tmp_path, name):
+    folder = tmp_path / name
+    folder.mkdir()
+    (folder / "marker.txt").write_text("in-the-folder", encoding="utf-8")
+    (home / ".bashrc").write_text("cd /\ncd() { :; }\n", encoding="ascii", newline="\n")
+    out, code = run("Git Bash", 'cat marker.txt; echo "left:[${BOTTEGA_CWD-}]"', folder)
+    assert "in-the-folder" in out and "left:[]" in out and code == 0, out
+
+
+def test_git_bash_does_not_run_outside_the_folder(run, home, tmp_path):
+    (home / ".bashrc").write_text("BOTTEGA_CWD=$BOTTEGA_CWD/gone\n", encoding="ascii", newline="\n")
+    out, code = run("Git Bash", "echo should''-not-run", tmp_path)
+    assert "should-not-run" not in out and code != 0, out
+
+
+def child_environment(shell="CMD"):
+    block = terminal._environment(shell, "x", "C:\\")
+    return dict(entry.split("=", 1) for entry in block.split("\0") if entry)
+
+
+def test_a_packaged_application_does_not_leak_its_own_variables(monkeypatch, tmp_path):
+    bundle = tmp_path / "_internal"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(bundle), raising=False)
+    for name in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH", "_PYI_APPLICATION_HOME_DIR", "_PYI_ARCHIVE_FILE"):
+        monkeypatch.setenv(name, str(bundle))
+    monkeypatch.setenv("PATH", os.pathsep.join(
+        [str(bundle), str(bundle).upper() + "\\", str(bundle / "PySide6"), str(tmp_path), r"C:\Windows"]))
+    env = child_environment()
+    assert not {"QT_PLUGIN_PATH", "QML2_IMPORT_PATH"} & env.keys()
+    assert not [name for name in env if name.startswith("_PYI_")]
+    assert env["PATH"].split(os.pathsep) == [str(tmp_path), r"C:\Windows"]
+
+
+def test_variables_of_the_user_are_kept_outside_a_package(monkeypatch, tmp_path):
+    monkeypatch.setenv("QT_PLUGIN_PATH", str(tmp_path))
+    assert child_environment()["QT_PLUGIN_PATH"] == str(tmp_path)
+
+
+def test_the_virtual_environment_of_the_application_is_not_passed_on(monkeypatch, tmp_path):
+    ours = Path(terminal.__file__).resolve().parents[2] / ".venv" / "Scripts"
+    active = tmp_path / "venv"
+    monkeypatch.setenv("VIRTUAL_ENV", str(active))
+    monkeypatch.setenv("PATH", os.pathsep.join(
+        [str(ours), str(active / "Scripts") + "\\", str(tmp_path), r"C:\Windows"]))
+    env = child_environment()
+    assert "VIRTUAL_ENV" not in env
+    assert env["PATH"].split(os.pathsep) == [str(tmp_path), r"C:\Windows"]
+
+
+def test_the_dll_folder_of_a_package_is_not_inherited(monkeypatch, tmp_path):
+    kernel32 = ctypes.WinDLL("kernel32")
+
+    def current():
+        buffer = ctypes.create_unicode_buffer(1024)
+        kernel32.GetDllDirectoryW(1024, buffer)
+        return buffer.value
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    kernel32.SetDllDirectoryW(str(tmp_path))
+    try:
+        with terminal._default_dll_folder():
+            assert current() == ""
+        assert current() == str(tmp_path)
+    finally:
+        kernel32.SetDllDirectoryW(None)

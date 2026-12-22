@@ -163,3 +163,18 @@ def test_secrets_of_before_the_import_stay_recoverable(tmp_path):
     for name in ("data.json", "secrets.dat"):
         (old / name).write_bytes((tmp_path / "data" / f"{name}.before-import").read_bytes())
     assert header_of(Store(old).load()[0]) == TOKEN
+
+
+@pytest.mark.parametrize("name", [
+    "X-Auth", "Authentication", "X-Password", "Api-Credential", "X-Credentials", "X-Session-Id",
+    "Ocp-Apim-Subscription-Key", "X-Functions-Key", "Private_Key", "x-goog-api-key",
+])
+def test_more_headers_are_secret(tmp_path, name):
+    assert SecretVault(tmp_path).strip(data_named("p", f"{name}: v1"))["projects"][0]["requests"][0][
+        "headers"] == f"{name}: {{{{secret}}}}"
+
+
+@pytest.mark.parametrize("name", ["Accept", "Content-Type", "Keep-Alive", "Monkey", "X-Keyboard", "User-Agent"])
+def test_ordinary_headers_stay_readable(tmp_path, name):
+    assert SecretVault(tmp_path).strip(data_named("p", f"{name}: v1"))["projects"][0]["requests"][0][
+        "headers"] == f"{name}: v1"
