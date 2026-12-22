@@ -3,11 +3,11 @@
 import sys
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt, QUrl
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
 from bottega.paths import UI_DIR, default_data_dir
+from bottega.web import locked_down_view
 
 
 def prepare_environment() -> None:
@@ -16,12 +16,7 @@ def prepare_environment() -> None:
 
 
 def create_view(data_dir: str) -> QWebEngineView:
-    view = QWebEngineView()
-    # An unnamed profile is off the record: nothing is kept on disk.
-    profile = QWebEngineProfile(QApplication.instance())
-    page = QWebEnginePage(profile, view)
-    page.destroyed.connect(profile.deleteLater)
-    view.setPage(page)
+    view = locked_down_view()
     view.load(QUrl.fromLocalFile(str(UI_DIR / "index.html")))
     return view
 
