@@ -21,6 +21,10 @@ Criados na onda 0. As frentes paralelas dependem deles.
 - `headers`: uma linha `Nome: valor` por cabeçalho.
 - Os dados de exemplo do protótipo **não** vão para o app; ele começa vazio.
 
+### Segredos (`secrets.dat`)
+- Valores de cabeçalhos sensíveis saem do `data.json` e ficam em `data/secrets.dat`, cifrados com DPAPI (via `ctypes`, sem `keyring`).
+- A chave de cada valor é `[id da requisição, origem, cabeçalho, ocorrência]`. A origem é `esquema://host:porta`; um endereço sem esquema conta como origem própria. Assim, uma requisição importada que reaproveite o id e aponte para outro endereço não recebe o valor guardado.
+
 ## 2. Ponte Python ↔ JavaScript
 
 Cada classe é um `QObject` em `bottega/bridges/`, registrado no `QWebChannel` com o nome indicado. Argumentos e retornos compostos trafegam como string JSON; `api.js` converte e devolve Promises.
@@ -28,17 +32,23 @@ Cada classe é um `QObject` em `bottega/bridges/`, registrado no `QWebChannel` c
 | Nome no canal | Classe | Slots | Sinais |
 |---|---|---|---|
 | `terminal` | `TerminalBridge(manager)` | `start(sid, shell, cwd, command, cols, rows) -> str`; `write(sid, data)`; `resize(sid, cols, rows)`; `kill(sid)`; `shells() -> str` (lista JSON) | `output(str sid, str data)`; `exited(str sid, int code)` |
-| `store` | `StoreBridge(store, parent_window)` | `load() -> str` (`{"data":…, "recovered": bool}`); `save(json) -> str`; `exportData() -> str`; `importData() -> str`; `pickFolder(current) -> str` | nenhum |
-| `http` | `HttpBridge()` | `send(rid, json_request)`; `waitPort(rid, port, timeout_ms)`; `toCurl(json_request) -> str`; `fromCurl(text) -> str` | `response(str rid, str json)`; `portReady(str rid, bool ok)` |
-| `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()` | nenhum |
+| `store` | `StoreBridge(store, parent_window)` | `load() -> str` (`{"data":…, "recovered": bool, "lost": bool}`); `save(json) -> str`; `exportData() -> str`; `importData() -> str`; `pickFolder(current) -> str` | nenhum |
+| `http` | `HttpBridge()` | `send(rid, json_request)`; `waitPort(rid, port, timeout_ms)`; `cancel(rid)`; `toCurl(json_request) -> str`; `fromCurl(text) -> str` | `response(str rid, str json)`; `portReady(str rid, bool ok)` |
+| `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()`; `flushed()` | nenhum |
 
 Retorno `str` de `start` e `save`: `""` em caso de sucesso, ou um código de erro (`"cwd_missing"`, `"shell_missing"`, `"start_failed"`, `"save_failed"`), que também é chave de tradução.
 
 Em `HttpBridge`, `json_request` é a requisição mais o campo `base` do projeto; `fromCurl` devolve `""` se o texto não for um curl.
 
-`exportData` devolve `""`, `"cancelled"` ou `"save_failed"`; `importData` devolve `""`, `"cancelled"` ou `"import_invalid"`. `pickFolder` abre o seletor de pastas e devolve o caminho, ou `""` se cancelado (acrescentado na onda 0 para a tarefa 2.3).
+O JSON do sinal `response` é `{status, reason, ms, size, headers, body, binary, truncated}` quando houve resposta e `{error, port}` quando não houve (`port` é a porta local em que nada respondeu, ou `null`). `headers` é texto, uma linha por cabeçalho. `cancel(rid)` desiste de um `send` ou `waitPort`: nenhum sinal é emitido para ele. No Python, `send` e `wait_port` aceitam `cancelled: threading.Event | None`.
 
-Cada módulo de `bridges/` tem uma fábrica `create(context) -> QObject` (`context.data_dir`, `context.view`, `context.bridges`), chamada por `app.py` na ordem da tabela. `TerminalBridge` expõe `.manager`.
+`recovered` indica que o backup substituiu um arquivo danificado; `lost`, que havia dados danificados e nada para restaurar (o arquivo fica guardado como `*.corrupt-*`).
+
+`flushed()` é a resposta da página a `flushBeforeQuit()`, chamada pelo Python ao sair por Alt+F4 ou pela bandeja: grava o que estava pendente. A saída espera no máximo 1 s.
+
+`exportData` devolve `""`, `"cancelled"` ou `"save_failed"`; `importData` devolve `""`, `"cancelled"`, `"import_invalid"` ou `"save_failed"` (arquivo válido, mas o disco não gravou). `pickFolder` abre o seletor de pastas e devolve o caminho, ou `""` se cancelado (acrescentado na onda 0 para a tarefa 2.3).
+
+Cada módulo de `bridges/` tem uma fábrica `create(context) -> QObject` (`context.data_dir`, `context.view`, `context.bridges`), chamada por `app.py` na ordem da tabela. `TerminalBridge` expõe `.manager` e `WindowBridge`, `.controller`.
 
 `command` vazio em `start` abre um shell interativo. `command` preenchido executa e encerra.
 
@@ -85,11 +95,15 @@ Cada aba tem o seu elemento, criado uma vez por `create` e apenas mostrado ou es
 
 `terminal.js` registra `command` e `session` e define `startProcess(tab, command)` e `stopProcess(tab)`, usados por `tabs.js`. `requests.js` registra `request`. `sidebar.js` define `renderSidebar()`, `editCommand(id, projectId)` e `editProject(id)`. `settings.js` define `openSettings()` e `applySettings()`. `i18n.js` define `t(key, vars)`.
 
-`mock.js` implementa os quatro objetos da ponte quando `window.qt` não existe, para que a interface abra num navegador comum.
+`mock.js` implementa os quatro objetos da ponte quando `window.qt` não existe, para que a interface abra num navegador comum. Dentro do app (`window.qt` existe), se o canal não puder ser aberto, a página mostra um erro; o mock nunca entra no lugar.
+
+## 5. Como a interface é carregada
+
+A interface é servida como `app://ui/index.html` por um esquema próprio (`bottega/web.py`), que só lê arquivos de `bottega/ui/` (`.html`, `.js`, `.css`, `.svg`). Não se usa `file:`. A CSP não permite `eval` nem origens externas, e o interceptador bloqueia tudo que não seja `app://ui` ou `data:`. O `qwebchannel.js` é uma cópia em `ui/vendor/qtwebchannel/` da que vem no PySide6 instalado (um teste confere).
 
 Acrescentado na onda 0 (detalhes nos comentários de cada arquivo):
 - Uma vista pode ter também `show`, `focus`, `submit`, `clear` e `status`; `tab.element` é o elemento da aba. `stopProcess` pode devolver uma Promise.
-- `state.js`: `uid`, `allCommands`, `allRequests`, `resolveUrl`, `notify`, `actions` (botões `data-do`), `flushSave`, `loadState`, `state.shells`.
+- `state.js`: `flushBeforeQuit`, `uid`, `allCommands`, `allRequests`, `resolveUrl`, `notify`, `actions` (botões `data-do`), `flushSave`, `loadState`, `state.shells`.
 - `tabs.js`: `active`, `tabOf`, `currentTab`, `dot`, `row`, `playButton`. `settings.js`: `fillShells`.
 - `i18n.js`: `addText({chave: [en, it, pt]})` para textos novos de uma frente.
 - `applySettings()` emite o evento `settingschange` em `document`.
