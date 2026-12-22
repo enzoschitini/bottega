@@ -1,0 +1,8 @@
+.venv/
+.worktrees/
+.cache/
+.superpowers/
+data/
+__pycache__/
+build/
+dist/
