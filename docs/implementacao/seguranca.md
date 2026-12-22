@@ -19,8 +19,9 @@ Vale para todos os agentes e para todas as tarefas. Em caso de conflito com outr
 4. Parar um comando encerra apenas os processos que ele criou (Job Object do Windows).
 5. O app grava somente na pasta `data/` ao lado dele (no desenvolvimento, `data/` na raiz do projeto) e nos arquivos que o usuário escolher ao exportar. A única exceção é o `bottega.json`, gravado na pasta de um projeto quando o usuário clica em salvar no repositório. Segredos ficam em `data/secrets.dat`, cifrados com DPAPI. O perfil do QtWebEngine não grava fora de `data/`.
 6. Sem inicialização automática, serviço, alteração de `PATH` ou associação de arquivos.
-7. Distribuição portátil: uma pasta (e um `.zip`) sem instalador. Apagar a pasta remove o app; nada é escrito no registro. O app não cria atalhos: o zip traz `Create shortcut.bat` e `Remove shortcut.bat`, que o usuário roda se quiser o Bottega no menu Iniciar (só o do usuário dele, sem administrador).
-7a. `scripts\make-zip.bat` gera o `Bottega.zip` na pasta que o usuário informar; agentes, só dentro do projeto. O zip não leva a pasta `data`, então extrair por cima de uma cópia antiga mantém os dados.
+7. Duas distribuições. O `.zip` portátil não grava nada no Windows: apagar a pasta remove o app; `Create shortcut.bat` é opcional. O `Bottega-Setup.exe` (decisão do usuário em 22/12/2026) instala só para o usuário atual, sem administrador, em `%LOCALAPPDATA%\Programs\Bottega`, cria um atalho no menu Iniciar e uma entrada em "Aplicativos instalados" (`HKCU`). O app em si não muda o Windows.
+7a. `scripts\make-zip.bat` gera o `Bottega-Setup.exe` e o `Bottega.zip` na pasta que o usuário informar; agentes, só dentro do projeto. Nenhum dos dois leva a pasta `data`. Desinstalar apaga só os arquivos listados em `install.json` e mantém `data`.
+7b. Agentes não executam o instalador nem o desinstalador de verdade: os testes usam pastas temporárias e um registro falso.
 8. Porta ocupada: o app só encerra comandos que ele mesmo iniciou. De outros programas, mostra nome e PID e não toca.
 9. Detectar comandos e ler o `bottega.json` apenas leem arquivos da pasta do projeto; o que entra é mostrado antes e nada é executado.
 10. Caderno de erros, relatório para IA e `bottega.json` mascaram segredos. A máscara é por padrões e pode falhar: revisar antes de compartilhar.
