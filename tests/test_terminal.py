@@ -1,10 +1,11 @@
 """TerminalManager against real shells.
 
-Interactive sessions are only ever started with CMD: interactive PowerShell and bash write the
-user's history files.
+Interactive PowerShell is never started: it can write the user's history. Git Bash always gets
+a temporary HOME.
 """
 
 import base64
+import socket
 import subprocess
 import sys
 import threading
@@ -120,8 +121,11 @@ def test_command_lines(monkeypatch):
     monkeypatch.setattr(terminal, "find_shell", lambda shell: shell)
     assert build_cmdline("CMD", 'echo "a"') == ("CMD", '/d /s /c "echo "a""')
     assert build_cmdline("CMD", "") == ("CMD", "/d")
-    assert build_cmdline("Git Bash", 'echo "a b"') == ("Git Bash", '--login -c "echo \\"a b\\""')
-    assert build_cmdline("Git Bash", "") == ("Git Bash", "--login -i")
+    # The command travels in the environment: MSYS drops backslashes of the command line.
+    program, args = build_cmdline("Git Bash", 'echo "a b"')
+    assert "echo" not in args and "$BOTTEGA_CMD" in args and "--noprofile" in args
+    program, args = build_cmdline("Git Bash", "")
+    assert "--rcfile" in args and args.endswith(" -i")
     program, args = build_cmdline("PowerShell", "dir")
     assert args.startswith("-NoLogo -EncodedCommand ")
     script = base64.b64decode(args.split()[-1]).decode("utf-16-le")
@@ -147,16 +151,146 @@ def test_kill_frees_the_port_of_a_child(manager, shell, tmp_path):
     assert manager.running_count() == 0
 
 
-def test_a_background_child_is_stopped_with_the_session(manager, recorder, tmp_path):
-    """The shell has finished, but what it left running still belongs to the session."""
+def test_console_children_end_with_the_command(manager, recorder, tmp_path):
+    """Closing the pseudo console ends what is attached to it: ``start /b`` does not outlive."""
     port = free_port()
     program = sys.executable.replace("\\", "/")
     command = f'start /b "" "{program}" -m http.server {port} --bind 127.0.0.1 >nul 2>&1 & ping -n 3 127.0.0.1 >nul'
     manager.start("s", "CMD", str(tmp_path), command)
+    assert wait_until(lambda: port_open(port), 20)
     assert wait_until(lambda: "s" in recorder.codes, 20)
     assert manager.running_count() == 0
-    manager.kill("s")
     assert wait_until(lambda: not port_open(port), timeout=10)
+
+
+# A server without a console, as a window program is. It leaves by itself or when told to.
+DETACHED_SERVER = """
+import socket, sys
+with socket.socket() as server:
+    server.bind(("127.0.0.1", int(sys.argv[1])))
+    server.listen()
+    server.settimeout(30)
+    while True:
+        connection, _ = server.accept()
+        with connection:
+            if connection.recv(4) == b"quit":
+                break
+"""
+LAUNCHER = """
+import subprocess, sys
+subprocess.Popen([sys.executable, "server.py", sys.argv[1]], creationflags=subprocess.DETACHED_PROCESS,
+                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+"""
+
+
+@pytest.mark.parametrize("stop", ["kill", "kill_all"])
+def test_what_a_finished_command_opened_is_left_alone(manager, recorder, tmp_path, stop):
+    port = free_port()
+    (tmp_path / "server.py").write_text(DETACHED_SERVER, encoding="utf-8")
+    (tmp_path / "launch.py").write_text(LAUNCHER, encoding="utf-8")
+    manager.start("s", "CMD", str(tmp_path), f'"{sys.executable}" launch.py {port}')
+    try:
+        assert wait_until(lambda: "s" in recorder.codes, 20)
+        assert wait_until(lambda: port_open(port), 20), recorder.text()
+        manager.kill("s") if stop == "kill" else manager.kill_all()
+        time.sleep(0.5)
+        assert port_open(port)
+    finally:
+        if port_open(port):
+            with socket.create_connection(("127.0.0.1", port), timeout=2) as client:
+                client.sendall(b"quit")
+
+
+def test_kill_after_the_shell_exited_but_before_the_reader_noticed(manager, recorder, tmp_path, monkeypatch):
+    released, terminated = [], []
+    monkeypatch.setattr(terminal.win32, "release", released.append)
+    monkeypatch.setattr(terminal.win32, "terminate_job", terminated.append)
+    hold = threading.Event()
+    read = TerminalManager._read
+    monkeypatch.setattr(TerminalManager, "_read", lambda self, s: (hold.wait(20), read(self, s)))
+    manager.start("s", "CMD", str(tmp_path), "exit 0")
+    session = manager._sessions["s"]
+    assert wait_until(lambda: terminal.win32.has_exited(session.process), 20)
+    manager.kill("s")
+    hold.set()
+    assert len(released) == 1 and terminated == []
+
+
+def test_a_child_that_cannot_be_adopted_is_stopped(monkeypatch, tmp_path):
+    program = sys._base_executable
+    code = (f"import subprocess, time; subprocess.Popen([{program!r}, '-c', 'import time; time.sleep(30)'],"
+            " creationflags=subprocess.CREATE_NO_WINDOW); time.sleep(30)")
+    parent = subprocess.Popen([program, "-c", code], cwd=tmp_path, creationflags=subprocess.CREATE_NO_WINDOW)
+    job = terminal.win32.create_job()
+    stopped = []
+    terminate = terminal.win32.terminate_process
+
+    def record(handle):
+        stopped.append(handle)
+        terminate(handle)
+
+    monkeypatch.setattr(terminal.win32, "assign", lambda job, handle: False)
+    monkeypatch.setattr(terminal.win32, "terminate_process", record)
+    process = terminal.win32.open_process(parent.pid)
+    try:
+        assert wait_until(lambda: any(of == parent.pid for _, of in terminal.win32._processes()), 20)
+        terminal.win32.adopt_descendants(job, parent.pid, process)
+        assert stopped
+        assert wait_until(lambda: not any(of == parent.pid for _, of in terminal.win32._processes()), 10)
+        assert parent.poll() is None
+    finally:
+        parent.kill()
+        parent.wait()
+        terminal.win32.close(process)
+        terminal.win32.close(job)
+
+
+BACKSLASHES = r"""printf '%s\n' 'C:\Users\\x\\\y' "a\"b" 'fim'"""
+
+
+def test_git_bash_keeps_backslashes_and_quotes(run, tmp_path):
+    out, code = run("Git Bash", BACKSLASHES, tmp_path)
+    assert code == 0, out
+    assert r"C:\Users\\x\\\y" in out and 'a"b' in out and "fim" in out
+
+
+def test_git_bash_does_not_leave_its_variables_behind(run, tmp_path):
+    out, code = run("Git Bash", 'echo "left:[${BOTTEGA_CMD-}${BOTTEGA_INIT-}]"', tmp_path)
+    assert code == 0 and "left:[]" in out, out
+
+
+def files_in(folder):
+    return {str(f.relative_to(folder)): f.read_bytes() for f in folder.rglob("*") if f.is_file()}
+
+
+RC = """export FROM_RC=yes-from-rc
+export PROMPT_COMMAND='history -a'
+HISTSIZE=100
+HISTFILESIZE=100
+"""
+
+
+def test_git_bash_command_reads_the_user_files_and_writes_nothing(run, home, tmp_path):
+    (home / ".bashrc").write_text(RC, encoding="ascii", newline="\n")
+    before = files_in(home)
+    out, code = run("Git Bash", 'echo "$FROM_RC"; git --version && ls / >/dev/null && echo tools-ok', tmp_path)
+    assert code == 0 and "yes-from-rc" in out and "git version" in out and "tools-ok" in out, out
+    assert files_in(home) == before
+
+
+def test_interactive_git_bash_writes_nothing(manager, recorder, home, tmp_path):
+    """Safe to start: HOME is the temporary folder."""
+    (home / ".bashrc").write_text(RC, encoding="ascii", newline="\n")
+    (home / ".bash_history").write_text("old\n" * 500, encoding="ascii", newline="\n")
+    before = files_in(home)
+    manager.start("s", "Git Bash", str(tmp_path))
+    assert wait_until(lambda: "$ " in recorder.text(), 20), recorder.text()
+    manager.write("s", 'echo "$FROM_RC" $((6*7)); git --version; echo "[$HISTFILE]"\r')
+    assert wait_until(lambda: "yes-from-rc 42" in recorder.text() and "git version" in recorder.text(), 20)
+    assert wait_until(lambda: "[/dev/null]" in recorder.text(), 20), recorder.text()
+    manager.write("s", "exit\r")
+    assert wait_until(lambda: "s" in recorder.codes, 20), recorder.text()
+    assert files_in(home) == before
 
 
 def test_kill_all_stops_everything(manager, tmp_path):

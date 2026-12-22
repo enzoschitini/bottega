@@ -1,12 +1,15 @@
 /* Command and session tabs: one xterm.js screen per tab, fed by the `terminal` bridge.
    Used by tabs.js: startProcess(tab, command) and stopProcess(tab).
 
-   tab.io = { term, fit, element, sid, sids, used, started }
+   tab.io = { term, fit, screen, sid, used, started, refocused }
      sid    the run in progress, null when nothing is running. Each run has its own, so that
             output arriving late from an earlier one is never taken for the current one.
-     sids   every run since the last stop: what a finished command left running (a server
-            started in the background) still belongs to the tab and ends with it. */
+   Stopping, restarting or closing ends a run in progress and everything it started. After a
+   command has ended by itself nothing is ended any more: its background console programs
+   go with it, what it opened in other windows stays open. */
 let runNumber = 0;
+/* for this long after the focus jumps to the prompt, an Enter was meant for the program */
+const ENTER_GUARD_MS = 500;
 
 const promptOf = (shell, cwd) => shell === "Git Bash" ? `${cwd} $` : shell === "CMD" ? `${cwd}>` : `PS ${cwd}>`;
 function placeOf(tab) {
@@ -47,6 +50,11 @@ function terminalOptions() {
 /* Ctrl+C copies when there is a selection; Ctrl+V pastes. In both cases returning false
    leaves the key to the browser, whose copy and paste events xterm handles. */
 function clipboardKeys(term, event) {
+  /* a held Enter must not answer the questions of the program it has just started */
+  if (event.key === "Enter" && event.repeat && event.type !== "keyup") {
+    event.preventDefault();
+    return false;
+  }
   if (event.type !== "keydown" || !event.ctrlKey || event.altKey) return true;
   if (event.code === "KeyV") return false;
   if (event.code === "KeyC" && term.hasSelection()) {
@@ -63,7 +71,7 @@ function createTerminal(tab) {
   term.attachCustomKeyEventHandler(event => clipboardKeys(term, event));
   term.onData(data => { if (tab.io.sid) api.terminal.write(tab.io.sid, data); });
   term.onResize(({ cols, rows }) => { if (tab.io.sid) api.terminal.resize(tab.io.sid, cols, rows); });
-  return { term, fit, sid: null, sids: [], used: false, started: false };
+  return { term, fit, sid: null, used: false, started: false, refocused: -Infinity };
 }
 /* fit() needs a visible element: it is a no-op for tabs in the background */
 function fitTerminal(tab) {
@@ -96,7 +104,6 @@ async function startProcess(tab, command) {
   const io = tab.io;
   const sid = `${tab.id}.${++runNumber}`;
   io.sid = sid;
-  io.sids.push(sid);
   delete tab.draft;
   if (tab.kind === "command") {
     tab.state = "run";
@@ -117,18 +124,17 @@ async function startProcess(tab, command) {
   printNote(tab, t(error), RED);
   render();
 }
-/* stops the run and whatever earlier runs of the tab left behind */
 async function stopProcess(tab) {
-  const io = tab.io;
-  const runs = io.sids.splice(0);
-  io.sid = null;
+  const sid = tab.io.sid;
+  if (!sid) return; /* ended by itself, or never started */
+  tab.io.sid = null;
   const stopped = tab.state === "run";
   if (stopped) {
     tab.state = "done";
     printNote(tab, "^C", RED);
     printNote(tab, t("interrupted"), DIM);
   }
-  await Promise.all(runs.map(sid => api.terminal.kill(sid)));
+  await api.terminal.kill(sid);
   /* only after the await: closeTab() calls this while it is still removing the tab */
   if (stopped) render();
 }
@@ -138,7 +144,11 @@ function finished(tab, code) {
   printNote(tab, t("exited", { n: code }), code ? RED : DIM);
   const typing = tab === currentTab() && tab.element.contains(document.activeElement);
   render();
-  if (typing) tab.element.querySelector(".prompt input")?.focus();
+  const input = typing && tab.element.querySelector(".prompt input");
+  if (input) {
+    tab.io.refocused = performance.now();
+    input.focus();
+  }
 }
 
 /* the whole content of the screen and its history */
@@ -186,6 +196,7 @@ registerView("command", {
       const text = input.value.trim();
       if (e.key !== "Enter" || e.ctrlKey || !text) return;
       e.preventDefault(); /* the terminal takes the focus and must not receive this Enter */
+      if (e.repeat || performance.now() - tab.io.refocused < ENTER_GUARD_MS) return;
       startProcess(tab, text);
     };
     tab.io.heading = el("div", { className: "heading" }, el("span"), el("span"));

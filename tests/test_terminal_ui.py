@@ -37,6 +37,8 @@ def manager(page):
 
 
 def press_enter(js, text=None):
+    """An Enter typed by someone who has seen the prompt (see the guard after a command ends)."""
+    js("currentTab().io.refocused = -Infinity")
     if text is not None:
         js(f"currentTab().element.querySelector('input').value = {json.dumps(text)};"
            "currentTab().element.querySelector('input').dispatchEvent(new Event('input'))")
@@ -224,6 +226,41 @@ def test_output_is_delivered_in_batches(qtbot):
     assert text == "".join(f"{i};" for i in range(500))  # in order, and before the exit
     assert received[-1] == ("a", 2)
     assert len(received) < 50
+
+
+ENTER = "new KeyboardEvent('keydown', {key:'Enter', code:'Enter', keyCode:13, bubbles:true, cancelable:true, repeat:%s})"
+
+
+def test_a_held_enter_does_not_run(js, project):
+    project("echo ola")
+    js("openItem('c')")
+    js(f"currentTab().element.querySelector('input').dispatchEvent({ENTER % 'true'}); 0")
+    assert js("currentTab().state") == "idle"
+
+
+def test_enter_just_after_the_command_ended_does_not_run_it_again(js, project):
+    """The user was answering the program; the focus jumped to the prompt under their finger."""
+    project("echo ola")
+    js("openItem('c')")
+    state = js(f"""(() => {{ const tab = currentTab(); tab.io.used = true; tab.state = 'run'; render();
+        tab.io.term.focus(); finished(tab, 0);
+        tab.element.querySelector('input').dispatchEvent({ENTER % 'false'}); return tab.state; }})()""")
+    assert state == "done"
+    wait_until(lambda: False, 0.7)  # past the guard: a real Enter runs again
+    js(f"currentTab().element.querySelector('input').dispatchEvent({ENTER % 'false'}); 0")
+    wait_text(js, "process exited with code 0")
+
+
+def test_a_held_enter_does_not_reach_the_process(js, project):
+    project("ping -n 30 127.0.0.1")
+    js("runCommand('c')")
+    wait_text(js, "TTL")
+    send = """(repeat => {{ const term = currentTab().io.term, sent = [];
+        const listener = term.onData(d => sent.push(d));
+        term.textarea.dispatchEvent({event});
+        listener.dispose(); return sent; }})({value})"""
+    assert js(send.format(event=ENTER % "repeat", value="true")) == []
+    assert js(send.format(event=ENTER % "repeat", value="false")) == ["\r"]
 
 
 def test_bridge_returns_the_error_code(js, tmp_path):

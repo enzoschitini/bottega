@@ -1,7 +1,13 @@
 """Runs commands and interactive shells in Windows pseudo consoles.
 
-Every session lives in its own Job Object, so stopping it ends the shell and everything it
-started, and nothing else: processes are never looked up by name or ended by number.
+Every session lives in its own Job Object, so stopping a running one ends the shell and
+everything it started, and nothing else: processes are never looked up by name or ended by
+number.
+
+A command that ends by itself is not stopped. Console programs it left in the background (as
+with ``start /b``) end with it anyway, because its pseudo console is closed; programs with
+their own window or no console (an editor, a browser) are released from the job and are never
+ended by the application afterwards.
 """
 
 import base64
@@ -30,6 +36,9 @@ _BATCH_CHARS = 65536  # a batch is handed over when it is this long
 _BATCH_SECONDS = 0.008  # or this old
 _DRAIN_IDLE = 0.2  # silence after the process has ended that means all output was read
 _DRAIN_LIMIT = 5.0  # a child that keeps printing must not keep the session open for ever
+_GIT_BASH_INIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gitbash.sh").replace("\\", "/")
+# The command is read from the environment: MSYS drops backslashes of the command line.
+_GIT_BASH_COMMAND = '. "$BOTTEGA_INIT"; eval "unset BOTTEGA_INIT BOTTEGA_CMD\n$BOTTEGA_CMD"'
 
 
 class TerminalError(Exception):
@@ -106,15 +115,20 @@ def build_cmdline(shell: str, command: str) -> tuple[str, str | None]:
     if shell == "CMD":
         # /s strips exactly the outer quotes: the command reaches cmd.exe as it was typed.
         return program, f'/d /s /c "{command}"' if command else "/d"
-    return program, "--login -c " + _quote_argument(command) if command else "--login -i"
+    if command:  # given to the shell in BOTTEGA_CMD
+        return program, "--noprofile --norc -c " + _quote_argument(_GIT_BASH_COMMAND)
+    return program, f"--noprofile --rcfile {_quote_argument(_GIT_BASH_INIT)} -i"
 
 
-def _environment(shell: str) -> str:
+def _environment(shell: str, command: str) -> str:
     env = dict(os.environ)
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
     if shell == "Git Bash":
-        env["CHERE_INVOKING"] = "1"  # the login profile must not leave the project folder
+        env["CHERE_INVOKING"] = "1"  # the profile must not leave the project folder
+        env.update(HISTFILE="/dev/null", LESSHISTFILE="-")
+        if command:
+            env.update(BOTTEGA_INIT=_GIT_BASH_INIT, BOTTEGA_CMD=command)
     return "".join(f"{key}={value}\0" for key, value in env.items())
 
 
@@ -218,13 +232,21 @@ class _Win32:
         job = self._create_job(None, None)
         if not job:
             raise ctypes.WinError(ctypes.get_last_error())
-        limits = _ExtendedLimits()
-        limits.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        if not self._set_job(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
+        if not self._set_limits(job, 0x2000):  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
             error = ctypes.get_last_error()
             self.close(job)
             raise ctypes.WinError(error)
         return job
+
+    def _set_limits(self, job, flags: int) -> bool:
+        limits = _ExtendedLimits()
+        limits.BasicLimitInformation.LimitFlags = flags
+        return bool(self._set_job(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)))
+
+    def release(self, job) -> None:
+        """Close the job and leave its processes running."""
+        if self._set_limits(job, 0):  # otherwise keep the handle: closing it would end them
+            self.close(job)
 
     def assign(self, job, process) -> bool:
         return bool(self._assign(job, process))
@@ -295,8 +317,9 @@ class _Win32:
                         continue
                     inside = wintypes.BOOL()
                     self._in_job(handle, job, ctypes.byref(inside))
-                    if not inside:
-                        self._assign(job, handle)
+                    # A child that cannot be contained is stopped, not left loose.
+                    if not inside and not self.assign(job, handle) and not self.has_exited(handle):
+                        self.terminate_process(handle)
                     parents[child] = created
                     added = True
         finally:
@@ -329,7 +352,6 @@ class TerminalManager:
     def __init__(self, on_output: Callable[[str, str], None], on_exit: Callable[[str, int], None]):
         self._on_output = on_output
         self._on_exit = on_exit
-        # Kept after the process ends: what it left running is stopped by kill(sid).
         self._sessions: dict[str, _Session] = {}
         self._threads: dict[threading.Thread, _Session] = {}
         self._lock = threading.Lock()
@@ -340,7 +362,7 @@ class TerminalManager:
         if not cwd or not os.path.isdir(cwd):
             raise TerminalError("cwd_missing", cwd)
         self.kill(sid)
-        session = self._spawn(sid, shell, program, arguments, os.path.abspath(cwd), bool(command),
+        session = self._spawn(sid, shell, program, arguments, os.path.abspath(cwd), command,
                               max(cols, 2), max(rows, 1))
         session.thread = threading.Thread(target=self._read, args=(session,), daemon=True)
         with self._lock:
@@ -348,13 +370,13 @@ class TerminalManager:
             self._threads[session.thread] = session
         session.thread.start()
 
-    def _spawn(self, sid, shell, program, arguments, cwd, has_command, cols, rows) -> _Session:
+    def _spawn(self, sid, shell, program, arguments, cwd, command, cols, rows) -> _Session:
         job = process = pty = None
         try:
             job = win32.create_job()
             pty = winpty.PTY(cols, rows, backend=winpty.Backend.ConPTY)
             win32.enable_ctrl_c()
-            pty.spawn(program, cmdline=arguments, cwd=cwd, env=_environment(shell))
+            pty.spawn(program, cmdline=arguments, cwd=cwd, env=_environment(shell, command))
             # The PTY holds a handle of its own, so this number is still the shell's.
             process = win32.open_process(pty.pid)
             if not process:
@@ -364,7 +386,7 @@ class TerminalManager:
                 win32.terminate_process(process)
                 raise OSError("the process could not be put in a job")
             win32.adopt_descendants(job, pty.pid, process)
-            return _Session(sid, pty, process, job, has_command)
+            return _Session(sid, pty, process, job, bool(command))
         except Exception as error:
             for handle in (process, job):
                 if handle:
@@ -394,10 +416,14 @@ class TerminalManager:
                 time.sleep(_GATHER if data else _POLL)
         code = win32.exit_code(session.process)
         with session.lock:
+            self._end(session)  # the shell is gone: nothing left in the job is stopped
             session.pty = None
-        win32.close(session.process)
+            win32.close(session.process)
+            session.process = None
         with self._lock:
             session.running = False
+            if self._sessions.get(session.sid) is session:
+                del self._sessions[session.sid]
             self._threads.pop(session.thread, None)
         if not session.muted:
             self._on_exit(session.sid, code)
@@ -421,8 +447,8 @@ class TerminalManager:
 
     @staticmethod
     def _has_processes(session: _Session) -> bool:
-        with session.lock:
-            return session.job is not None and win32.active_processes(session.job) > 0
+        with session.lock:  # no job: stopped, only its last output is being read
+            return session.job is None or win32.active_processes(session.job) > 0
 
     def _call(self, sid: str, action: Callable) -> None:
         session = self._sessions.get(sid)
@@ -444,16 +470,26 @@ class TerminalManager:
             self._call(sid, lambda pty: pty.set_size(cols, rows))
 
     def kill(self, sid: str) -> None:
-        """Stop the process of the session and everything it started."""
+        """Stop a running session and everything it started. A finished one is left alone."""
         with self._lock:
             session = self._sessions.pop(sid, None)
             if session is None:
                 return
             session.running = False
         with session.lock:
+            self._end(session)
+
+    @staticmethod
+    def _end(session: _Session) -> None:
+        """Give up the job (``session.lock`` held): terminate it only if the shell still runs."""
+        if session.job is None:
+            return
+        if session.process is not None and not win32.has_exited(session.process):
             win32.terminate_job(session.job)
             win32.close(session.job)
-            session.job = None
+        else:
+            win32.release(session.job)
+        session.job = None
 
     def kill_all(self) -> None:
         """Stop every session. No callback is made after this returns."""
