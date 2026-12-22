@@ -42,6 +42,7 @@ function createMockBridge() {
         setTimeout(response.emit, 50, rid, JSON.stringify({ status: 200, ms: 12, size: 2, headers: "content-type: application/json", body: "{}" }));
       }),
       waitPort: slot(rid => { setTimeout(portReady.emit, 50, rid, true); }),
+      cancel: slot(() => {}),
       toCurl: slot(text => { const r = JSON.parse(text); return `curl -X ${r.method} '${r.url.replaceAll("{{base}}", r.base)}'`; }),
       fromCurl: slot(() => ""),
     },

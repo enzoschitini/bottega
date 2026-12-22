@@ -30,6 +30,7 @@ const apiReady = new Promise(resolve => {
         /* request: the saved request plus the project's `base` */
         send: (rid, request) => call("http", "send")(rid, JSON.stringify(request)),
         waitPort: call("http", "waitPort"), /* (rid, port, timeoutMs) */
+        cancel: call("http", "cancel"), /* (rid): no answer is given for it */
         toCurl: request => call("http", "toCurl")(JSON.stringify(request)),
         fromCurl: parsed("http", "fromCurl"), /* -> {method, url, headers, body} | null */
         response: { connect: fn => http.response.connect((rid, text) => fn(rid, JSON.parse(text))) },
@@ -43,6 +44,23 @@ const apiReady = new Promise(resolve => {
     });
     resolve(api);
   };
-  if (window.qt && window.QWebChannel) new QWebChannel(qt.webChannelTransport, channel => connect(channel.objects));
-  else connect(createMockBridge());
+  /* The mock is only for an ordinary browser. Inside the app (window.qt) it would look as if
+     everything worked while nothing is run or saved: fail where it can be seen instead. */
+  if (!window.qt) return connect(createMockBridge());
+  if (!window.QWebChannel) return bridgeFailed();
+  new QWebChannel(qt.webChannelTransport, channel => {
+    const missing = ["terminal", "store", "http", "windowApi"].some(name => !channel.objects[name]);
+    if (missing) return bridgeFailed();
+    connect(channel.objects);
+  });
 });
+function bridgeFailed() {
+  const message = document.createElement("div");
+  message.id = "bridgeError";
+  message.setAttribute("role", "alert");
+  message.style.cssText = "position:fixed;inset:0;z-index:100;display:grid;place-content:center;padding:32px;white-space:pre-line;text-align:center;background:var(--chrome);color:var(--text)";
+  message.textContent = "Bottega could not connect to the application. Quit it from the tray icon and open it again.\n\n"
+    + "Bottega non riesce a collegarsi all'applicazione. Chiudilo dall'icona nella barra e riaprilo.\n\n"
+    + "O Bottega não conseguiu se conectar ao aplicativo. Saia pelo ícone da bandeja e abra de novo.";
+  document.body.append(message);
+}

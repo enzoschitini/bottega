@@ -25,8 +25,6 @@ function segment(tab, key, items) {
   }));
 }
 
-/* api.js has no wrapper for this slot, and the mock has nothing to cancel */
-const cancelRequest = rid => bridgeObjects.http.cancel?.(rid);
 
 function startWaiting(tab) {
   newRid(tab);
@@ -48,7 +46,7 @@ function sendRequest(tab) {
 /* an edited request is no longer the one that was waiting for the server */
 function cancelWait(tab) {
   if (!tab.waitingFor) return;
-  cancelRequest(tab.rid);
+  api.http.cancel(tab.rid);
   delete tab.waitingFor;
   tab.rid = null;
   tab.state = "idle";
@@ -204,7 +202,7 @@ registerView("request", {
   status(tab) {
     return tab.state === "run" ? t("sending") : tab.response?.status ? `${t("response")} ${tab.response.status}` : t(tab.response ? "noAnswer" : "notSent");
   },
-  destroy(tab) { if (tab.state === "run") cancelRequest(tab.rid); },
+  destroy(tab) { if (tab.state === "run") api.http.cancel(tab.rid); },
 });
 
 function answered(tab, response) {
