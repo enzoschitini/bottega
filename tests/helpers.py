@@ -50,19 +50,32 @@ def run_js(view, script: str, timeout: float = 10.0):
     """Run ``script`` in the page and return its value, awaiting Promises.
 
     The value travels as JSON: ``undefined`` comes back as ``None`` and DOM nodes as ``{}``.
+    The page's content policy forbids ``eval``, so the script is written into the code that runs:
+    as an expression or, if it does not parse as one, as statements whose last one gives the
+    value. Code that does not parse does not run at all, so each form can simply be tried.
     """
     key = f"t{time.monotonic_ns()}"
-    _run(view, f"""
-        (window.__results ||= {{}});
-        (async () => {{
-          try {{
-            const value = await (0, eval)({json.dumps(script)});
-            window.__results.{key} = JSON.stringify({{ value }});
-          }} catch (error) {{
-            window.__results.{key} = JSON.stringify({{ error: String(error && error.stack || error) }});
-          }}
-        }})();
-        0""", timeout)
+    _run(view, "window.__results ||= {}; 0", timeout)
+    console = view.page().console
+    before = len(console)
+
+    def start(body: str) -> bool:
+        return _run(view, f"""
+            (async () => {{ {body} }})().then(
+              value => window.__results.{key} = JSON.stringify({{ value }}),
+              error => window.__results.{key} = JSON.stringify({{ error: String(error && error.stack || error) }}));
+            1""", timeout) == 1
+
+    text = script.strip().rstrip(";")
+    started = start(f"return (\n{text}\n);")
+    for cut in range(len(text) - 1, 0, -1):
+        if started:
+            break
+        if text[cut] in ";\n" and text[cut + 1:].strip():
+            started = start(f"{text[:cut]};\nreturn (\n{text[cut + 1:]}\n);")
+    started = started or start(f"\n{text}\n")
+    assert started, f"JavaScript does not parse: {script!r}\n{console[before:]}"
+    del console[before:]  # the syntax errors of the forms that were tried
     answer = []
 
     def ready():

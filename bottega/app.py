@@ -3,18 +3,19 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEvent, Qt, QUrl
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
 from bottega.bridges import Context, http, store, terminal, window
-from bottega.paths import UI_DIR, default_data_dir
-from bottega.web import locked_down_view
+from bottega.paths import default_data_dir
+from bottega.web import START_URL, locked_down_view, register_scheme
 
 
 def prepare_environment() -> None:
     """Call before the QApplication exists."""
+    register_scheme()
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     # Otherwise Qt writes a shader cache under %LOCALAPPDATA%, outside the data folder.
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_DisableShaderDiskCache)
@@ -34,7 +35,7 @@ def create_view(data_dir: str) -> QWebEngineView:
         channel.registerObject(name, context.bridges[name])
     view.page().setWebChannel(channel)
     view.bridges = context.bridges
-    view.load(QUrl.fromLocalFile(str(UI_DIR / "index.html")))
+    view.load(START_URL)
     return view
 
 
