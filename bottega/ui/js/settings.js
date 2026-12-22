@@ -16,7 +16,12 @@ function applySettings() {
 }
 function openSettings() {
   const form = $("setForm"), settings = state.data.settings;
-  fillShells(form.elements.shell, settings.shell);
+  /* a default terminal that is no longer installed (imported data, uninstalled Git) */
+  if (state.shells.length && !state.shells.includes(settings.shell)) {
+    settings.shell = state.shells[0];
+    save();
+  }
+  fillShells(form.elements.shell);
   for (const key in settings) if (form.elements[key]) form.elements[key].value = settings[key];
   $("setDialog").showModal();
 }
