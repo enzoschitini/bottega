@@ -10,6 +10,8 @@
 
 Os comandos de cada projeto costumam ficar decorados, digitados de novo ou anotados no fim de algum arquivo. O Bottega os guarda por projeto, executa cada um num terminal de verdade e reúne no mesmo lugar as chamadas de API. É independente do editor.
 
+[Website](https://enzoschitini.github.io/bottega)
+
 ## Baixar
 
 [**Baixar o instalador para Windows**](https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&export=download&confirm=t) (Windows 10 ou 11, 64 bits)
