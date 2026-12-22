@@ -236,8 +236,10 @@ def test_a_child_that_cannot_be_adopted_is_stopped(monkeypatch, tmp_path):
     monkeypatch.setattr(terminal.win32, "assign", lambda job, handle: False)
     monkeypatch.setattr(terminal.win32, "terminate_process", record)
     process = terminal.win32.open_process(parent.pid)
+    survivor = None
     try:
         child = int(parent.stdout.readline())
+        survivor = terminal.win32.open_process(child)
         assert child in (pid for pid, _ in terminal.win32._processes())
         terminal.win32.adopt_descendants(job, parent.pid, process)
         assert stopped
@@ -248,6 +250,10 @@ def test_a_child_that_cannot_be_adopted_is_stopped(monkeypatch, tmp_path):
         parent.kill()
         parent.wait()
         parent.stdout.close()
+        if survivor:  # only if the test failed
+            if not terminal.win32.has_exited(survivor):
+                terminate(survivor)
+            terminal.win32.close(survivor)
         terminal.win32.close(process)
         terminal.win32.close(job)
 
