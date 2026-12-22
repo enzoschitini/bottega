@@ -218,9 +218,13 @@ def test_kill_after_the_shell_exited_but_before_the_reader_noticed(manager, reco
 
 def test_a_child_that_cannot_be_adopted_is_stopped(monkeypatch, tmp_path):
     program = sys._base_executable
-    code = (f"import subprocess, time; subprocess.Popen([{program!r}, '-c', 'import time; time.sleep(30)'],"
-            " creationflags=subprocess.CREATE_NO_WINDOW); time.sleep(30)")
-    parent = subprocess.Popen([program, "-c", code], cwd=tmp_path, creationflags=subprocess.CREATE_NO_WINDOW)
+    # The child's number comes from the parent: its console host is a child too, born first,
+    # so "the parent has a child" does not mean that this one exists. The pause makes it so.
+    code = (f"import subprocess, time; time.sleep(0.3); child = subprocess.Popen("
+            f"[{program!r}, '-c', 'import time; time.sleep(30)'], creationflags=subprocess.CREATE_NO_WINDOW);"
+            " print(child.pid, flush=True); time.sleep(30)")
+    parent = subprocess.Popen([program, "-c", code], cwd=tmp_path, stdout=subprocess.PIPE,
+                              creationflags=subprocess.CREATE_NO_WINDOW)
     job = terminal.win32.create_job()
     stopped = []
     terminate = terminal.win32.terminate_process
@@ -233,14 +237,17 @@ def test_a_child_that_cannot_be_adopted_is_stopped(monkeypatch, tmp_path):
     monkeypatch.setattr(terminal.win32, "terminate_process", record)
     process = terminal.win32.open_process(parent.pid)
     try:
-        assert wait_until(lambda: any(of == parent.pid for _, of in terminal.win32._processes()), 20)
+        child = int(parent.stdout.readline())
+        assert child in (pid for pid, _ in terminal.win32._processes())
         terminal.win32.adopt_descendants(job, parent.pid, process)
         assert stopped
+        assert wait_until(lambda: child not in (pid for pid, _ in terminal.win32._processes()), 10)
         assert wait_until(lambda: not any(of == parent.pid for _, of in terminal.win32._processes()), 10)
         assert parent.poll() is None
     finally:
         parent.kill()
         parent.wait()
+        parent.stdout.close()
         terminal.win32.close(process)
         terminal.win32.close(job)
 
