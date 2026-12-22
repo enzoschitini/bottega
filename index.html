@@ -200,7 +200,7 @@ kbd { font: 12px var(--mono); color: var(--text); background: var(--pill); borde
 .version p { color: var(--muted); font-size: 14.5px; margin-top: 6px; }
 .version .btn { margin-top: auto; }
 .version .gap { height: 24px; flex: none; }
-.version.featured { grid-row: span 2; padding: clamp(28px, 4vw, 44px); overflow: hidden; border-color: #4a8cff66; background: radial-gradient(90% 80% at 100% 0, #4a8cff3d, transparent 70%), radial-gradient(70% 60% at 0 100%, #34c75918, transparent 70%), #222226; }
+.version.featured { padding: clamp(28px, 4vw, 44px); overflow: hidden; border-color: #4a8cff66; background: radial-gradient(90% 80% at 100% 0, #4a8cff3d, transparent 70%), radial-gradient(70% 60% at 0 100%, #34c75918, transparent 70%), #222226; }
 .version.featured img { width: 68px; height: 68px; margin-bottom: 24px; filter: drop-shadow(0 8px 24px #4a8cff80); }
 .version.featured h3 { font: 700 clamp(28px, 3.4vw, 38px)/1.1 var(--display); letter-spacing: -.025em; }
 .version.featured > p { font-size: 16px; margin-top: 10px; }
@@ -376,7 +376,6 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
   #navPill { display: none; }
   .faq { grid-template-columns: 1fr; }
   .versions { grid-template-columns: 1fr; }
-  .version.featured { grid-row: auto; }
   .feature:nth-of-type(even) > .text { order: 0; }
   .extras, .steps { grid-template-columns: 1fr; }
   .cols { grid-template-columns: 1fr 1fr; }
@@ -445,7 +444,7 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
       <svg class="sun" width="17" height="17" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.500M8 13.500V15M1 8h1.500M13.500 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></svg>
     </button>
     </div>
-    <a class="btn main small" href="#downloads" data-t="download"></a>
+    <a class="btn main small" href="https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&amp;export=download&amp;confirm=t" target="_blank" rel="noopener" data-t="download"></a>
     <button class="menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M2 5h12M2 11h12"/></svg></button>
   </div>
 </header>
@@ -464,7 +463,7 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
       <h1 class="reveal"><span data-t="heroTitle"></span><i class="cursor" aria-hidden="true"></i></h1>
       <p class="lead" data-t="heroLead"></p>
       <div class="cta">
-        <a class="btn main" href="#" data-fake><svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg><span data-t="downloadWin"></span></a>
+        <a class="btn main" href="https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&amp;export=download&amp;confirm=t" target="_blank" rel="noopener"><svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg><span data-t="downloadWin"></span></a>
         <a class="btn alt" href="#" data-fake><svg viewBox="0 0 16 16" data-github></svg><span data-t="github"></span></a>
       </div>
       <p class="note" data-t="heroNote"></p>
@@ -498,7 +497,7 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
       <iframe id="app" title="Bottega" allow="fullscreen; clipboard-write"></iframe>
       <div class="win-card" id="pWin" hidden>
         <div><strong data-t="winTitle"></strong><span data-t="winText"></span></div>
-        <a class="btn main small" href="#downloads" data-t="downloadWin"></a>
+        <a class="btn main small" href="https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&amp;export=download&amp;confirm=t" target="_blank" rel="noopener" data-t="downloadWin"></a>
       </div>
     </div>
   </section>
@@ -619,12 +618,7 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
           <h3 data-t="d1Title"></h3>
           <p data-t="d1Text"></p>
           <ul><li data-t="req1"></li><li data-t="req2"></li><li data-t="req3"></li></ul>
-          <a class="btn main" href="#" data-fake><svg width="18" height="18" viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg><span data-t="downloadWin"></span></a>
-        </div>
-        <div class="version">
-          <svg viewBox="0 0 16 16"><path d="M2.5 5.5L8 2.5l5.5 3v5L8 13.5l-5.5-3zM2.5 5.5L8 8.500l5.500-3M8 8.500v5"/></svg>
-          <h3 data-t="d2Title"></h3><p data-t="d2Text"></p><div class="gap"></div>
-          <a class="btn alt" href="#" data-fake data-t="downloadZip"></a>
+          <a class="btn main" href="https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&amp;export=download&amp;confirm=t" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg><span data-t="downloadWin"></span></a>
         </div>
         <div class="version">
           <svg viewBox="0 0 16 16"><path d="M5.500 4.500L2 8l3.500 3.500M10.500 4.500L14 8l-3.500 3.500"/></svg>
@@ -658,7 +652,7 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
       <h2 data-t="endTitle"></h2>
       <p class="lead" data-t="endLead"></p>
       <div class="cta">
-        <a class="btn main" href="#" data-fake><svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg><span data-t="downloadWin"></span></a>
+        <a class="btn main" href="https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&amp;export=download&amp;confirm=t" target="_blank" rel="noopener"><svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg><span data-t="downloadWin"></span></a>
         <a class="btn alt" href="#" data-fake><svg viewBox="0 0 16 16" data-github></svg><span data-t="github"></span></a>
       </div>
       <p class="note" data-t="heroNote"></p>
@@ -2696,7 +2690,7 @@ render();
 </script>
 
 <script>
-/* Static layout preview: downloads and external links are placeholders. */
+/* The installer download is real; the other external links are still placeholders. */
 const LANGS = ["en", "it", "pt"];
 /* each entry: [English, Italian, Portuguese] */
 const TEXT = {
@@ -2708,7 +2702,6 @@ const TEXT = {
   navFaq: ["Questions", "Domande", "Dúvidas"],
   download: ["Download", "Scarica", "Baixar"],
   downloadWin: ["Download for Windows", "Scarica per Windows", "Baixar para Windows"],
-  downloadZip: ["Download .zip", "Scarica .zip", "Baixar .zip"],
   github: ["View on GitHub", "Vedi su GitHub", "Ver no GitHub"],
   heroTitle: ['Stop [memorizing] your project commands.', 'Smetti di [imparare a memoria] i comandi.', 'Pare de [decorar] os comandos do projeto.'],
   heroLead: ['Bottega keeps the commands and API requests of each project in one place, runs them in a real terminal and, when something fails, hands you the error ready to paste into your AI.', 'Bottega tiene i comandi e le richieste API di ogni progetto in un unico posto, li esegue in un vero terminale e, quando qualcosa fallisce, ti dà l\'errore pronto da incollare nella tua IA.', 'O Bottega guarda os comandos e as requisições de API de cada projeto num só lugar, executa num terminal de verdade e, quando algo falha, entrega o erro pronto para colar na sua IA.'],
@@ -2756,15 +2749,13 @@ const TEXT = {
   kSession: ['New terminal', 'Nuovo terminale', 'Novo terminal'],
   kSend: ["Send request", "Invia richiesta", "Enviar requisição"],
   kSettings: ["Settings", "Impostazioni", "Configurações"],
-  dlTitle: ["Choose your version", "Scegli la tua versione", "Escolha sua versão"],
-  dlLead: ['The same app, in the format you prefer.', 'La stessa app, nel formato che preferisci.', 'O mesmo app, no formato que você preferir.'],
+  dlTitle: ['Download Bottega', 'Scarica Bottega', 'Baixe o Bottega'],
+  dlLead: ['A single file. Run it and Bottega is installed.', 'Un solo file. Aprilo e Bottega è installato.', 'Um arquivo só. Abriu, o Bottega está instalado.'],
   req1: ['Version 1.0.0', 'Versione 1.0.0', 'Versão 1.0.0'],
   req2: ['Windows 10 and 11, 64-bit', 'Windows 10 e 11, 64 bit', 'Windows 10 e 11, 64 bits'],
   req3: ['Runs without administrator rights', 'Funziona senza diritti di amministratore', 'Roda sem permissão de administrador'],
   d1Title: ["Installer", "Programma di installazione", "Instalador"],
-  d1Text: ['Recommended. Adds Bottega to the Start menu.', 'Consigliato. Aggiunge Bottega al menu Start.', 'Recomendado. Coloca o Bottega no menu Iniciar.'],
-  d2Title: ["Portable", "Portatile", "Portátil"],
-  d2Text: ["Unzip and open. Nothing to install.", "Estrai e apri. Niente da installare.", "Descompacte e abra. Nada para instalar."],
+  d1Text: ['Adds Bottega to the Start menu.', 'Aggiunge Bottega al menu Start.', 'Coloca o Bottega no menu Iniciar.'],
   d3Title: ["Source code", "Codice sorgente", "Código-fonte"],
   d3Text: ["Read it, build it yourself or contribute.", "Leggilo, compilalo da te o contribuisci.", "Leia, gere sua própria versão ou contribua."],
   older: ["See previous versions", "Vedi le versioni precedenti", "Ver versões anteriores"],
@@ -2842,7 +2833,7 @@ const TEXT = {
   a7: ['No. It only builds a text on your screen, with passwords and tokens hidden. You review it, copy it and choose where to paste.', 'No. Compone solo un testo sullo schermo, con password e token nascosti. Lo controlli, lo copi e scegli dove incollarlo.', 'Não. Ele só monta um texto na sua tela, com senhas e tokens ocultados. Você revisa, copia e escolhe onde colar.'],
   q8: ['Can my team use the same commands?', 'Il mio team può usare gli stessi comandi?', 'Meu time pode usar os mesmos comandos?'],
   a8: ['Yes. Save a bottega.json in the repository. Tokens are left out, and reading the file never runs anything.', 'Sì. Salva un bottega.json nel repository. I token restano fuori e leggere il file non esegue mai nulla.', 'Sim. Salve um bottega.json no repositório. Os tokens ficam de fora, e ler o arquivo nunca executa nada.'],
-  footPreview: ["Layout preview: downloads and links are not active yet.", "Anteprima del layout: download e link non sono ancora attivi.", "Prévia do layout: downloads e links ainda não funcionam."]
+  footPreview: ["Preview: only the Windows installer can be downloaded for now.", "Anteprima: per ora si può scaricare solo il programma di installazione per Windows.", "Prévia: por enquanto, só o instalador para Windows pode ser baixado."]
 };
 
 const $ = id => document.getElementById(id);
