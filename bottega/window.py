@@ -1,0 +1,263 @@
+"""The frameless main window: its buttons, the tray icon and the single instance.
+
+Nothing here touches the system: the window placement goes to ``window.ini`` in the data folder
+(QSettings would otherwise write to the registry) and there is no automatic start.
+"""
+
+import ctypes
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSettings, Qt, QTimer
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
+
+from bottega.paths import UI_DIR, default_data_dir
+
+# The interface hides the three window buttons below 760 px.
+MIN_WIDTH, MIN_HEIGHT = 780, 480
+DEFAULT_SIZE = (1100, 720)
+
+# [english, italian, portuguese], the same order as ui/js/i18n.js
+TEXTS = {
+    "open": ("Open", "Apri", "Abrir"),
+    "quit": ("Quit and stop all", "Esci e ferma tutto", "Sair e encerrar tudo"),
+    "none": ("No commands running.", "Nessun comando in esecuzione.", "Nenhum comando rodando."),
+    "one": ("1 command is still running.", "1 comando è ancora in esecuzione.",
+            "1 comando continua rodando."),
+    "many": ("{n} commands are still running.", "{n} comandi sono ancora in esecuzione.",
+             "{n} comandos continuam rodando."),
+}
+LANGS = ("en", "it", "pt")
+
+_TOP, _BOTTOM = Qt.Edge.TopEdge, Qt.Edge.BottomEdge
+_LEFT, _RIGHT = Qt.Edge.LeftEdge, Qt.Edge.RightEdge
+EDGES = {
+    "top": _TOP, "bottom": _BOTTOM, "left": _LEFT, "right": _RIGHT,
+    "top-left": _TOP | _LEFT, "top-right": _TOP | _RIGHT,
+    "bottom-left": _BOTTOM | _LEFT, "bottom-right": _BOTTOM | _RIGHT,
+}
+
+
+class Sessions(Protocol):
+    def running_count(self) -> int: ...
+    def kill_all(self) -> None: ...
+
+
+class WindowController(QObject):
+    def __init__(
+        self,
+        view: QWidget,
+        sessions: Sessions | None,
+        *,
+        data_dir: Path | None = None,
+        quit_app: Callable[[], None] | None = None,
+    ):
+        super().__init__(view)
+        self.view = view
+        self.sessions = sessions
+        self.on_close = "tray"
+        self.lang = "en"
+        self._quit_app = QApplication.quit if quit_app is None else quit_app
+        self._quitting = False
+        self._restored = False
+        self._normal: QRect | None = None  # geometry before the last maximize
+        ini = Path(data_dir or default_data_dir()) / "window.ini"
+        self._placement = QSettings(str(ini), QSettings.Format.IniFormat)
+
+        view.setWindowFlags(
+            Qt.WindowType.Window
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowMinMaxButtonsHint
+        )
+        view.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
+        view.resize(*DEFAULT_SIZE)
+        icon = QIcon(str(UI_DIR / "logo.svg"))
+        view.setWindowIcon(icon)
+        view.installEventFilter(self)
+
+        # The application lives in the tray: hiding the window must not end it.
+        QApplication.setQuitOnLastWindowClosed(False)
+        # Windows logging off closes every window; refusing would hold the shutdown.
+        QGuiApplication.instance().commitDataRequest.connect(self._session_ending)
+
+        self.tray = QSystemTrayIcon(icon, self)
+        menu = QMenu(view)
+        self._open_action = menu.addAction("", self.show_window)
+        self._quit_action = menu.addAction("", self.quit)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(self._tray_activated)
+        self._retranslate()
+        self.tray.show()
+
+        self._timer = QTimer(self, interval=1000)
+        self._timer.timeout.connect(self.refresh_tooltip)
+        self._timer.start()
+
+    # --- the three buttons, dragging and resizing ---
+
+    def minimize(self) -> None:
+        """Yellow button: always to the tray."""
+        self._save_placement()
+        self.view.hide()
+        self.refresh_tooltip()
+
+    def close(self) -> None:
+        """Red button and Alt+F4: follow the ``onClose`` setting."""
+        if self.on_close == "quit":
+            self.quit()
+        else:
+            self.minimize()
+
+    def toggle_maximize(self) -> None:
+        """Green button. Done with plain geometry: on a frameless window, ``showMaximized``
+        was seen to lose its state, leaving no way back."""
+        if self.view.isMaximized():  # maximized by Windows itself (Win+Up)
+            self.view.showNormal()
+        elif self._is_maximized():
+            self.view.setGeometry(self._normal)
+        else:
+            self._maximize(self.view.geometry())
+
+    def _maximize(self, normal: QRect) -> None:
+        self._normal = normal
+        self.view.setGeometry(self.view.screen().availableGeometry())  # leaves the taskbar free
+
+    def _is_maximized(self) -> bool:
+        return self.view.isMaximized() or (
+            self._normal is not None
+            and self.view.geometry() == self.view.screen().availableGeometry()
+        )
+
+    def start_drag(self) -> None:
+        if self._is_maximized():
+            self._restore_under_cursor()
+        handle = self.view.windowHandle()
+        if handle is not None:
+            handle.startSystemMove()
+
+    def start_resize(self, edge: str) -> None:
+        handle = self.view.windowHandle()
+        if handle is not None and edge in EDGES and not self._is_maximized():
+            handle.startSystemResize(EDGES[edge])
+
+    def _restore_under_cursor(self) -> None:
+        """Keep the top bar under the mouse when a maximized window is dragged."""
+        cursor = QCursor.pos()
+        ratio = (cursor.x() - self.view.x()) / max(1, self.view.width())
+        offset_y = cursor.y() - self.view.y()
+        self.toggle_maximize()
+        width = self.view.width()
+        self.view.move(cursor - QPoint(int(width * min(max(ratio, 0), 1)), max(offset_y, 0)))
+
+    # --- showing and quitting ---
+
+    def show_window(self) -> None:
+        state = self.view.windowState() & ~Qt.WindowState.WindowMinimized
+        self.view.setWindowState(state | Qt.WindowState.WindowActive)
+        self.view.show()
+        self.view.raise_()
+        self.view.activateWindow()
+
+    def quit(self) -> None:
+        if self._quitting:
+            return
+        self._quitting = True
+        if self.sessions is not None:
+            self.sessions.kill_all()
+        self._timer.stop()
+        self.tray.hide()
+        self._save_placement()
+        self.view.close()
+        self._quit_app()
+
+    def watch_instance(self, server: QLocalServer) -> None:
+        """Come to the front whenever another instance knocks on ``server``."""
+        def answer():
+            while server.hasPendingConnections():
+                socket = server.nextPendingConnection()
+                socket.disconnected.connect(socket.deleteLater)
+                socket.disconnectFromServer()
+                self.show_window()
+
+        server.newConnection.connect(answer)
+        answer()  # one may have arrived while the application was starting
+
+    # --- settings and tray ---
+
+    def apply_settings(self, settings: dict) -> None:
+        self.on_close = settings.get("onClose", self.on_close)
+        self.lang = settings.get("lang", self.lang)
+        self._retranslate()
+
+    def _text(self, key: str) -> str:
+        return TEXTS[key][LANGS.index(self.lang) if self.lang in LANGS else 0]
+
+    def _retranslate(self) -> None:
+        self._open_action.setText(self._text("open"))
+        self._quit_action.setText(self._text("quit"))
+        self.refresh_tooltip()
+
+    def refresh_tooltip(self) -> None:
+        n = self.sessions.running_count() if self.sessions is not None else 0
+        key = "none" if n == 0 else "one" if n == 1 else "many"
+        text = "Bottega\n" + self._text(key).format(n=n)
+        if text != self.tray.toolTip():
+            self.tray.setToolTip(text)
+
+    def _tray_activated(self, reason) -> None:
+        reasons = QSystemTrayIcon.ActivationReason
+        if reason in (reasons.Trigger, reasons.DoubleClick):
+            self.show_window()
+
+    # --- window events ---
+
+    def _save_placement(self) -> None:
+        # Never before the first show: that would overwrite the saved place with the default.
+        if self._restored:
+            self._placement.setValue("geometry", self.view.saveGeometry())
+            maximized = self._is_maximized() and self._normal is not None
+            self._placement.setValue("normal", self._normal if maximized else QRect())
+            self._placement.sync()
+
+    def _session_ending(self, *_) -> None:
+        self._save_placement()
+        self._quitting = True
+
+    def eventFilter(self, watched, event) -> bool:
+        kind = event.type()
+        if kind == QEvent.Type.Close and not self._quitting:
+            self.close()
+            if not self._quitting:  # it went to the tray
+                event.ignore()
+                return True
+            event.accept()  # quit() cannot close a window that is already closing
+        if kind == QEvent.Type.Show and not self._restored:
+            # Here and not in __init__: whatever size the caller set before show() is replaced.
+            self._restored = True
+            geometry = self._placement.value("geometry")
+            if geometry is not None:
+                self.view.restoreGeometry(geometry)
+                normal = self._placement.value("normal")
+                if isinstance(normal, QRect) and normal.isValid():
+                    self._maximize(normal)
+        return False
+
+
+def single_instance(name: str = "Bottega-single") -> QLocalServer | None:
+    """The server that marks this instance, or ``None`` after waking the one already running."""
+    socket = QLocalSocket()
+    socket.connectToServer(name)
+    if socket.waitForConnected(500):
+        if sys.platform == "win32":
+            # The new process may take the foreground; pass that right to the running one.
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)
+        socket.disconnectFromServer()
+        return None
+    server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    server.listen(name)
+    return server

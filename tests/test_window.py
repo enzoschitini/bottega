@@ -1,0 +1,200 @@
+import pytest
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtWidgets import QApplication, QWidget
+
+from bottega.window import MIN_HEIGHT, MIN_WIDTH, WindowController
+from helpers import wait_until
+
+
+class FakeSessions:
+    def __init__(self, running=0):
+        self.running, self.killed = running, False
+
+    def running_count(self):
+        return self.running
+
+    def kill_all(self):
+        self.killed = True
+
+
+class Quits(list):
+    def __call__(self):
+        self.append(True)
+
+
+@pytest.fixture
+def sessions():
+    return FakeSessions()
+
+
+@pytest.fixture
+def quits():
+    return Quits()
+
+
+@pytest.fixture
+def make(qtbot, data_dir, sessions, quits):
+    """A controller over a plain widget, shown the way the application shows the view."""
+    def _make(show=True):
+        view = QWidget()
+        qtbot.addWidget(view)
+        controller = WindowController(view, sessions, data_dir=data_dir, quit_app=quits)
+        view.resize(1100, 720)
+        if show:
+            view.show()
+        return view, controller
+
+    return _make
+
+
+@pytest.fixture
+def window(make):
+    return make()
+
+
+def test_window_has_no_frame_and_cannot_hide_the_buttons(window):
+    view, _ = window
+    assert view.windowFlags() & Qt.WindowType.FramelessWindowHint
+    view.resize(100, 100)
+    # Below 760 px the interface drops the three window buttons.
+    assert MIN_WIDTH > 760 and (view.width(), view.height()) == (MIN_WIDTH, MIN_HEIGHT)
+
+
+def test_close_to_tray_keeps_sessions(window, sessions, quits):
+    view, controller = window
+    controller.apply_settings({"onClose": "tray", "lang": "en"})
+    controller.close()
+    assert sessions.killed is False and not view.isVisible() and quits == []
+
+
+def test_close_quit_kills_everything(window, sessions, quits):
+    view, controller = window
+    controller.apply_settings({"onClose": "quit", "lang": "en"})
+    controller.close()
+    assert sessions.killed is True and quits == [True] and not view.isVisible()
+
+
+@pytest.mark.parametrize("on_close, killed", [("tray", False), ("quit", True)])
+def test_alt_f4_follows_the_setting(window, sessions, on_close, killed):
+    view, controller = window
+    controller.apply_settings({"onClose": on_close, "lang": "en"})
+    view.close()  # the same close event Alt+F4 produces
+    assert not view.isVisible() and sessions.killed is killed
+
+
+def test_yellow_button_always_goes_to_the_tray(window, sessions, quits):
+    view, controller = window
+    controller.apply_settings({"onClose": "quit", "lang": "en"})
+    controller.minimize()
+    assert not view.isVisible() and sessions.killed is False and quits == []
+
+
+def test_explicit_quit_kills_even_in_tray_mode(window, sessions, quits):
+    view, controller = window
+    controller.quit()
+    controller.quit()  # closing windows while quitting must not quit twice
+    assert sessions.killed is True and quits == [True]
+
+
+def test_works_before_the_terminal_exists(qtbot, data_dir, quits):
+    view = QWidget()
+    qtbot.addWidget(view)
+    controller = WindowController(view, None, data_dir=data_dir, quit_app=quits)
+    controller.quit()
+    assert quits == [True]
+
+
+def fills_screen(view):
+    return view.geometry() == view.screen().availableGeometry()
+
+
+def test_green_button_maximizes_and_restores(window):
+    view, controller = window
+    view.setGeometry(5, 40, 790, 500)  # the offscreen screen is 800x600
+    controller.toggle_maximize()
+    assert fills_screen(view)
+    controller.toggle_maximize()
+    assert view.geometry().getRect() == (5, 40, 790, 500)
+
+
+def test_show_window_keeps_it_maximized(window):
+    view, controller = window
+    controller.toggle_maximize()
+    controller.minimize()
+    controller.show_window()
+    assert view.isVisible() and fills_screen(view)
+
+
+def test_maximized_by_windows_itself_is_restored(window):
+    view, controller = window
+    view.showMaximized()  # Win+Up
+    controller.toggle_maximize()
+    assert not view.isMaximized()
+
+
+class FakeHandle:
+    def __init__(self):
+        self.calls = []
+
+    def startSystemMove(self):
+        self.calls.append("move")
+
+    def startSystemResize(self, edges):
+        self.calls.append(edges)
+
+
+def test_drag_and_resize_are_handed_to_the_system(window, monkeypatch):
+    view, controller = window
+    handle = FakeHandle()
+    monkeypatch.setattr(view, "windowHandle", lambda: handle)
+    controller.start_drag()
+    controller.start_resize("top-left")
+    controller.start_resize("right")
+    controller.start_resize("nonsense")
+    assert handle.calls == ["move", Qt.Edge.TopEdge | Qt.Edge.LeftEdge, Qt.Edge.RightEdge]
+
+
+def test_dragging_a_maximized_window_restores_it(window, monkeypatch):
+    view, controller = window
+    controller.toggle_maximize()
+    handle = FakeHandle()
+    monkeypatch.setattr(view, "windowHandle", lambda: handle)
+    controller.start_resize("left")
+    controller.start_drag()
+    assert not fills_screen(view) and handle.calls == ["move"]
+
+
+def test_size_and_position_are_remembered_in_the_data_folder(make, data_dir):
+    view, controller = make()
+    view.setGeometry(5, 40, 790, 500)  # the offscreen screen is 800x600
+    controller.minimize()
+    saved = QSettings(str(data_dir / "window.ini"), QSettings.Format.IniFormat)
+    assert (data_dir / "window.ini").is_file() and saved.value("geometry")
+
+    other, _ = make()  # make() resizes before showing, like app.run: the saved size must win
+    assert wait_until(lambda: (other.width(), other.height()) == (790, 500), 2)
+    assert (other.x(), other.y()) == (5, 40)
+
+
+def test_maximized_state_is_remembered(make):
+    view, controller = make()
+    view.setGeometry(5, 40, 790, 500)
+    controller.toggle_maximize()
+    controller.minimize()
+    other, again = make()
+    assert wait_until(lambda: fills_screen(other), 2)
+    again.toggle_maximize()
+    assert other.geometry().getRect() == (5, 40, 790, 500)
+
+
+def test_closing_to_the_tray_does_not_end_the_application(window):
+    assert QApplication.quitOnLastWindowClosed() is False
+
+
+def test_the_bridge_drives_a_real_controller(page, js):
+    controller = page.bridges["windowApi"].controller
+    assert isinstance(controller, WindowController)
+    js("api.windowApi.minimize()")
+    assert wait_until(lambda: not page.isVisible(), 5)
+    controller.show_window()
+    assert page.isVisible()
