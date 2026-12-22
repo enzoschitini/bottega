@@ -25,7 +25,7 @@ def test_every_slot_and_signal_of_the_contract_exists(js):
         "store": ["load", "save", "exportData", "importData", "pickFolder"],
         "http": ["send", "waitPort", "cancel", "toCurl", "fromCurl", "response", "portReady"],
         "windowApi": ["minimize", "close", "toggleMaximize", "startDrag", "startResize",
-                      "applySettings", "quit"],
+                      "applySettings", "quit", "flushed"],
     }
     for name, members in contract.items():
         for member in members:

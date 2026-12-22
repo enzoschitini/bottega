@@ -21,6 +21,8 @@ from bottega.paths import UI_DIR, default_data_dir
 # The interface hides the three window buttons below 760 px.
 MIN_WIDTH, MIN_HEIGHT = 780, 480
 DEFAULT_SIZE = (1100, 720)
+# quitting waits this long, at most, for the page to write what it has not saved yet
+FLUSH_TIMEOUT_MS = 1000
 
 # [english, italian, portuguese], the same order as ui/js/i18n.js
 TEXTS = {
@@ -75,6 +77,9 @@ class WindowController(QObject):
         self.lang = "en"
         self._quit_app = QApplication.quit if quit_app is None else quit_app
         self._quitting = False
+        self._finished = False
+        # asks the page to save; it answers by calling flushed()
+        self.request_flush: Callable[[], None] | None = None
         self._session_closing = False  # Windows is closing the windows to log off
         self._restored = False
         self._normal: QRect | None = None  # geometry before the last maximize
@@ -88,7 +93,7 @@ class WindowController(QObject):
         )
         view.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
         view.resize(*DEFAULT_SIZE)
-        icon = QIcon(str(UI_DIR / "logo.svg"))
+        icon = QIcon(str(UI_DIR / "logo.ico"))
         view.setWindowIcon(icon)
         view.installEventFilter(self)
 
@@ -185,6 +190,20 @@ class WindowController(QObject):
         if self._quitting:
             return
         self._quitting = True
+        if self.request_flush is None:
+            self._finish_quit()
+            return
+        QTimer.singleShot(FLUSH_TIMEOUT_MS, self, self._finish_quit)
+        self.request_flush()
+
+    def flushed(self) -> None:
+        if self._quitting:
+            self._finish_quit()
+
+    def _finish_quit(self) -> None:
+        if self._finished:
+            return
+        self._finished = True
         if self.sessions is not None:
             self.sessions.kill_all()
         self._timer.stop()
@@ -256,7 +275,7 @@ class WindowController(QObject):
         kind = event.type()
         if kind == QEvent.Type.Close and not (self._quitting or self._session_closing):
             self.close()
-            if not self._quitting:  # it went to the tray
+            if not self._finished:  # it went to the tray, or the page is still saving
                 event.ignore()
                 return True
             event.accept()  # quit() cannot close a window that is already closing

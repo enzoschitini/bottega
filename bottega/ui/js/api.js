@@ -37,7 +37,7 @@ const apiReady = new Promise(resolve => {
         portReady: http.portReady, /* connect((rid, ok) => …) */
       },
       windowApi: {
-        ...Object.fromEntries(["minimize", "close", "toggleMaximize", "startDrag", "startResize", "quit"]
+        ...Object.fromEntries(["minimize", "close", "toggleMaximize", "startDrag", "startResize", "quit", "flushed"]
           .map(name => [name, call("windowApi", name)])),
         applySettings: settings => call("windowApi", "applySettings")(JSON.stringify(settings)),
       },

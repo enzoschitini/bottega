@@ -123,16 +123,20 @@ class Store:
         self.secrets = secrets or SecretVault(self.data_dir)
         self.path = self.data_dir / "data.json"
         self.backup = self.data_dir / "data.json.bak"
+        self.lost = False  # the last load found damaged data and nothing to restore it from
 
     def load(self) -> tuple[dict, bool]:
         """``(data, recovered)``; ``recovered`` means that the backup took the file's place.
 
         Damaged files, the backup included, are renamed and never lost.
         """
+        existed = self.path.exists() or self.backup.exists()
+        self.lost = False
         data, recovered = self._read(self.path), False
         if data is None:
             data = self._read(self.backup)
             if data is None:
+                self.lost = existed
                 return empty_data(), False
             atomic_write(self.path, self.backup.read_bytes())
             recovered = True

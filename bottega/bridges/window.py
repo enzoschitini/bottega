@@ -40,9 +40,16 @@ class WindowBridge(QObject):
     def quit(self):
         self.controller.quit()
 
+    @Slot()
+    def flushed(self):
+        """The page has written its pending changes."""
+        self.controller.flushed()
+
 
 def create(context):
     terminal = context.bridges.get("terminal")
     sessions = terminal.manager if terminal is not None else None
     controller = WindowController(context.view, sessions, data_dir=context.data_dir)
+    if hasattr(context.view, "page"):
+        controller.request_flush = lambda: context.view.page().runJavaScript("flushBeforeQuit()")
     return WindowBridge(controller, context.view)

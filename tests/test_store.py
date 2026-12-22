@@ -241,3 +241,11 @@ def test_settings_outside_the_allowed_values_fall_back(tmp_path):
     source = tmp_path / "in.json"
     source.write_text(json.dumps(data), encoding="utf-8")
     assert Store(tmp_path / "data").import_(source)["settings"] == {**empty_data()["settings"], "theme": "light"}
+
+
+def test_load_says_when_damaged_data_could_not_be_restored(tmp_path):
+    store = Store(tmp_path)
+    assert store.load() and store.lost is False  # first run
+    store.path.write_text("{ half", encoding="utf-8")
+    assert store.load() == (empty_data(), False) and store.lost is True
+    assert store.load() and store.lost is False  # said once: the damaged file was set aside

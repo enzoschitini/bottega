@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 from bottega.bridges import Context, http, store, terminal, window
 from bottega.paths import default_data_dir
 from bottega.web import START_URL, locked_down_view, register_scheme
+from bottega.window import single_instance
 
 
 def prepare_environment() -> None:
@@ -44,18 +45,34 @@ def dispose_view(view: QWebEngineView) -> None:
     if manager is not None:
         manager.kill_all()
     view.close()
+    if instance := getattr(view, "instance", None):
+        instance.close()
+        if instance.lock is not None:
+            instance.lock.unlock()
     view.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+
+def start(data_dir: Path) -> QWebEngineView | None:
+    """Open the window, or return ``None`` after waking the one already open on this folder."""
+    instance = single_instance(data_dir=data_dir)
+    if instance is None:
+        return None
+    view = create_view(str(data_dir))
+    view.instance = instance  # holds the lock for as long as the window exists
+    view.bridges["windowApi"].controller.watch_instance(instance)
+    view.setWindowTitle("Bottega")
+    view.show()
+    return view
 
 
 def run() -> int:
     prepare_environment()
     qt = QApplication(sys.argv)
     qt.setApplicationName("Bottega")
-    view = create_view(str(default_data_dir()))
-    view.setWindowTitle("Bottega")
-    view.resize(1100, 720)
-    view.show()
+    view = start(default_data_dir())
+    if view is None:
+        return 0
     code = qt.exec()
     dispose_view(view)
     return code

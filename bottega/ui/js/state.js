@@ -22,11 +22,11 @@ const resolveUrl = (request, project) => request.url.replaceAll("{{base}}", proj
 const actions = {};
 
 let noticeTimer = null;
-function notify(message) {
+function notify(message, ms = 6000) {
   $("notice").textContent = message;
   $("notice").hidden = false;
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => $("notice").hidden = true, 6000);
+  noticeTimer = setTimeout(() => $("notice").hidden = true, ms);
 }
 
 /* save() redraws at once and writes 300 ms after the last change */
@@ -45,11 +45,17 @@ async function flushSave() {
   if (error) notify(t(error));
 }
 
+/* asked by the application when it is quitting from outside the page (Alt+F4, tray) */
+async function flushBeforeQuit() {
+  try { await flushSave(); } finally { api.windowApi.flushed(); }
+}
+
 /* reads data.json; also used after an import (then call applySettings() and render()) */
 async function loadState() {
-  const { data, recovered } = await api.store.load();
+  const { data, recovered, lost } = await api.store.load();
   data.settings = { ...state.data.settings, ...data.settings };
   state.data = data;
   state.loaded = true;
   if (recovered) notify(t("dataRecovered"));
+  if (lost) notify(t("dataLost"), 30000);
 }

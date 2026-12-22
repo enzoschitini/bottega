@@ -260,3 +260,19 @@ def test_showing_an_unreachable_window_brings_it_back(window):
     view.move(3000, 2000)
     controller.show_window()
     assert on_screen(view)
+
+
+@pytest.mark.parametrize("answers", [True, False])
+def test_quit_waits_for_the_page_but_not_for_ever(window, sessions, quits, answers):
+    view, controller = window
+    asked = []
+    controller.request_flush = lambda: asked.append(True)
+    controller.quit()
+    controller.quit()
+    assert asked == [True] and not quits and not sessions.killed
+    if answers:
+        controller.flushed()
+        assert quits == [True]
+    assert wait_until(lambda: quits, 3)
+    wait_until(lambda: False, 1.2)  # the timeout that is left over does nothing
+    assert quits == [True] and sessions.killed and not view.isVisible()

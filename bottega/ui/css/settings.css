@@ -1,1 +1,2 @@
 /* Styles of the settings front; app.css holds the shared ones. */
+.buttons.transfer { justify-content: flex-start; }

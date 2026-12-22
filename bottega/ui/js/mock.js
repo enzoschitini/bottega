@@ -30,7 +30,7 @@ function createMockBridge() {
       shells: slot(() => JSON.stringify(["PowerShell", "CMD", "Git Bash"])),
     },
     store: {
-      load: slot(() => JSON.stringify({ data, recovered: false })),
+      load: slot(() => JSON.stringify({ data, recovered: false, lost: false })),
       save: slot(text => { data = JSON.parse(text); return ""; }),
       exportData: slot(() => "cancelled"),
       importData: slot(() => "cancelled"),
@@ -47,6 +47,6 @@ function createMockBridge() {
       fromCurl: slot(() => ""),
     },
     windowApi: Object.fromEntries(
-      ["minimize", "close", "toggleMaximize", "startDrag", "startResize", "applySettings", "quit"].map(name => [name, slot(() => {})])),
+      ["minimize", "close", "toggleMaximize", "startDrag", "startResize", "applySettings", "quit", "flushed"].map(name => [name, slot(() => {})])),
   };
 }

@@ -20,7 +20,7 @@ class StoreBridge(QObject):
     @Slot(result=str)
     def load(self):
         data, recovered = self.store.load()
-        return json.dumps({"data": data, "recovered": recovered})
+        return json.dumps({"data": data, "recovered": recovered, "lost": self.store.lost})
 
     @Slot(str, result=str)
     def save(self, text):

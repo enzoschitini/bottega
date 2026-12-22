@@ -117,6 +117,7 @@ const TEXT = {
   "save_failed": ["Could not save your data.", "Impossibile salvare i dati.", "Não foi possível salvar os dados."],
   "request_failed": ["Request failed: {x}", "Richiesta fallita: {x}", "A requisição falhou: {x}"],
   "dataRecovered": ["The data file was damaged. A backup was restored.", "Il file dei dati era danneggiato. È stato ripristinato un backup.", "O arquivo de dados estava danificado. Um backup foi restaurado."],
+  "dataLost": ["The data file was damaged and no backup could be restored. It was kept in the data folder with \".corrupt\" in its name.", "Il file dei dati era danneggiato e non è stato possibile ripristinare un backup. È stato conservato nella cartella dei dati con \".corrupt\" nel nome.", "O arquivo de dados estava danificado e não foi possível restaurar um backup. Ele foi guardado na pasta de dados com \".corrupt\" no nome."],
   "import_invalid": ["This file is not a valid Bottega export.", "Questo file non è un'esportazione valida di Bottega.", "Este arquivo não é uma exportação válida do Bottega."],
   "exported": ["Data exported.", "Dati esportati.", "Dados exportados."],
   "imported": ["Data imported.", "Dati importati.", "Dados importados."],
