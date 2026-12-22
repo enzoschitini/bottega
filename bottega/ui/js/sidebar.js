@@ -189,6 +189,27 @@ Object.assign(actions, {
     const chosen = await api.store.pickFolder(field.value);
     if (chosen) field.value = chosen;
   },
+  exportData: async () => {
+    await flushSave();
+    const result = await api.store.exportData();
+    if (result !== "cancelled") notify(t(result || "exported"));
+  },
+  /* replaces everything; nothing is run */
+  importData: async () => {
+    if (!confirm(t("confirmImport"))) return;
+    await flushSave();
+    const error = await api.store.importData();
+    if (error === "cancelled") return;
+    if (error) return notify(t(error));
+    clearTimeout(saveTimer); /* a pending save would write the old data over the imported one */
+    saveTimer = null;
+    $("setDialog").close();
+    for (const tab of tabs) delete tab.draft;
+    await loadState();
+    applySettings();
+    render();
+    notify(t("imported"));
+  },
   removeProject: () => {
     if (!confirm(t("confirmProject"))) return;
     state.data.projects.splice(state.data.projects.indexOf(editingProject), 1);
