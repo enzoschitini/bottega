@@ -95,20 +95,31 @@ def _string(entry: dict, key: str) -> str:
     return value.strip() if isinstance(value, str) and _visible(value.strip()) else ""
 
 
+def _described(item: dict, entry: dict) -> dict:
+    """``item`` with the entry's description, if it has one that can be shown."""
+    if text := _string(entry, "description"):
+        item["desc"] = text
+    return item
+
+
 def _command(entry) -> dict | None:
     if not isinstance(entry, dict):
         return None
-    name, cmd = _string(entry, "name"), _string(entry, "command")
+    terminal = entry.get("terminal") is True  # a free shell: whatever it says to run is ignored
+    name, cmd = _string(entry, "name"), "" if terminal else _string(entry, "command")
     sub = entry.get("sub", "")
-    if not name or not cmd or not isinstance(sub, str) or not _visible(sub):
+    if not name or not (cmd or terminal) or not isinstance(sub, str) or not _visible(sub):
         return None
     sub = sub.replace("/", "\\").strip("\\")
     if ":" in sub or ".." in sub.split("\\"):  # the command must stay inside the project
         return None
     port, shell = entry.get("port"), entry.get("shell")
-    return {"name": name, "cmd": cmd, "shell": shell if shell in SHELLS else "PowerShell", "sub": sub,
-            "port": port if type(port) is int and 0 < port < 65536 else None,
-            "boot": entry.get("startWithProject") is True}
+    item = {"name": name, "cmd": cmd, "shell": shell if shell in SHELLS else "PowerShell", "sub": sub,
+            "port": port if not terminal and type(port) is int and 0 < port < 65536 else None,
+            "boot": not terminal and entry.get("startWithProject") is True}
+    if terminal:
+        item["terminal"] = True
+    return _described(item, entry)
 
 
 def _request(entry) -> dict | None:
@@ -120,7 +131,7 @@ def _request(entry) -> dict | None:
         return None
     if not all(isinstance(line, str) and _visible(line) for line in headers):
         return None
-    return {"name": name, "method": method, "url": url, "headers": "\n".join(headers), "body": ""}
+    return _described({"name": name, "method": method, "url": url, "headers": "\n".join(headers), "body": ""}, entry)
 
 
 def read_repo(path: str) -> dict | None:

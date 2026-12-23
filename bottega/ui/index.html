@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/requests.css">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/statusbar.css">
 </head>
 <body>
 
@@ -44,6 +45,11 @@
           <button class="icon" data-do="new" data-tt="newSession"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
           <button class="icon" data-do="home" data-tt="home"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></button>
         </div>
+        <div class="winbtns">
+          <button data-do="hide" data-tt="minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+          <button data-do="full" data-tt="maximize"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
+          <button class="shut" data-do="close" data-tt="close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+        </div>
       </div>
     </div>
     <div class="tabs" id="tabs" role="tablist"></div>
@@ -52,6 +58,7 @@
 
   <div class="main">
     <aside>
+      <div class="side-head" id="sideHead"></div>
       <nav class="tree" id="tree" data-tt="projects"></nav>
       <div class="side-foot">
         <button data-do="project" data-t="newProject"></button>
@@ -60,9 +67,57 @@
       </div>
     </aside>
     <section class="view">
-      <div class="home" id="home"></div>
-      <div id="views"></div>
-      <div class="status"><span id="statusL"></span><span id="statusR"></span></div>
+      <div class="stage">
+        <div class="home" id="home"></div>
+        <div id="views"></div>
+        <div class="settings" id="setDialog" role="region" aria-labelledby="setTitle" tabindex="-1" hidden>
+        <form id="setForm">
+          <div class="set-head">
+            <h2 id="setTitle" data-t="settings"></h2>
+            <button type="button" class="icon" id="setClose" data-tt="setClose"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+          </div>
+          <section>
+            <h3 data-t="setGeneral"></h3>
+            <div class="card-list">
+            <label class="option"><span class="text"><b data-t="language"></b><small data-t="setLanguageHint"></small></span><select name="lang"><option value="en">English</option><option value="it">Italiano</option><option value="pt">Português</option></select></label>
+            <label class="option"><span class="text"><b data-t="defaultShell"></b><small data-t="setShellHint"></small></span><select name="shell"><option>PowerShell</option><option>CMD</option><option>Git Bash</option></select></label>
+            <label class="option"><span class="text"><b data-t="onClose"></b><small data-t="setOnCloseHint"></small></span><select name="onClose"><option value="quit" data-t="toQuit"></option><option value="tray" data-t="toTray"></option></select></label>
+            </div>
+          </section>
+          <section>
+            <h3 data-t="setAppearance"></h3>
+            <div class="card-list">
+            <label class="option"><span class="text"><b data-t="appearance"></b><small data-t="setThemeHint"></small></span><select name="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
+            <label class="option"><span class="text"><b data-t="fontSize"></b><small data-t="setSizeHint"></small></span><select name="size"><option value="12">12</option><option value="13">13</option><option value="15">15</option><option value="17">17</option></select></label>
+            <label class="option"><span class="text"><b data-t="setRadius"></b><small data-t="setRadiusHint"></small></span><select name="radius"><option value="0" data-t="setSquare"></option><option value="8" data-t="setSlight"></option><option value="12" data-t="setMedium"></option><option value="18" data-t="setRound"></option><option value="24" data-t="setRounder"></option></select></label>
+            <label class="option"><span class="text"><b data-t="setControls"></b><small data-t="setControlsHint"></small></span><select name="controls"><option value="mac" data-t="setMac"></option><option value="windows" data-t="setWindows"></option></select></label>
+            </div>
+          </section>
+          <section>
+            <h3 data-t="setStatusBar"></h3>
+            <div class="card-list">
+            <label class="option"><span class="text"><b data-t="setCpu"></b><small data-t="setCpuHint"></small></span><input type="checkbox" name="cpu"></label>
+            <label class="option"><span class="text"><b data-t="setMem"></b><small data-t="setMemHint"></small></span><input type="checkbox" name="mem"></label>
+            <label class="option"><span class="text"><b data-t="setGpu"></b><small data-t="setGpuHint"></small></span><input type="checkbox" name="gpu"></label>
+            <label class="option"><span class="text"><b data-t="setAwake"></b><small data-t="setAwakeHint"></small></span><input type="checkbox" name="awake"></label>
+            </div>
+          </section>
+          <section>
+            <h3 data-t="setData"></h3>
+            <div class="card-list">
+            <div class="option"><span class="text"><b data-t="exportData"></b><small data-t="setExportHint"></small></span><button type="button" data-do="exportData" data-t="exportData"></button></div>
+            <div class="option"><span class="text"><b data-t="importData"></b><small data-t="setImportHint"></small></span><button type="button" data-do="importData" data-t="importData"></button></div>
+            </div>
+          </section>
+        </form>
+        </div>
+      </div>
+      <div class="status"><span id="statusL"></span><div class="meters" id="statusBar">
+        <span class="meter" data-item="cpu" role="img"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6 1.500V4M10 1.500V4M6 12v2.500M10 12v2.500M1.500 6H4M1.500 10H4M12 6h2.500M12 10h2.500"/></svg><span class="value">–</span></span>
+        <span class="meter" data-item="mem" role="img"><svg viewBox="0 0 16 16"><path d="M1.500 4.500h13v6h-13zM3.500 10.500V13M6.500 10.500V13M9.500 10.500V13M12.500 10.500V13M5 6.500v2M8 6.500v2M11 6.500v2"/></svg><span class="value">–</span></span>
+        <span class="meter" data-item="gpu" role="img"><svg viewBox="0 0 16 16"><path d="M1.500 2.500v11M1.500 4h13v7.500h-13M5 11.500V14h5v-2.500"/><circle cx="9.500" cy="7.700" r="2.200"/></svg><span class="value">–</span></span>
+        <button type="button" id="awakeBtn" data-item="awake" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M3 6.500h8V10a3.500 3.500 0 0 1-3.500 3.500h-1A3.500 3.500 0 0 1 3 10zM11 7.500h1a1.750 1.750 0 0 1 0 3.500h-1.200M5.500 2v2M8.500 2v2"/></svg></button>
+      </div><span id="statusR"></span></div>
     </section>
   </div>
 </div>
@@ -75,8 +130,10 @@
     <div class="kind" role="radiogroup">
       <label><input type="radio" name="kind" value="command"><span data-t="kindCommand"></span></label>
       <label><input type="radio" name="kind" value="request"><span data-t="kindRequest"></span></label>
+      <label><input type="radio" name="kind" value="terminal"><span data-t="kindTerminal"></span></label>
     </div>
     <label><span data-t="name"></span><input name="name" required data-tp="namePh"></label>
+    <label><span data-t="description"></span><input name="desc" maxlength="200" data-tp="descPh"></label>
     <label><span data-t="method"></span><select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select></label>
     <label><span>URL</span><input name="url" class="mono" required></label>
     <label><span data-t="command"></span><input name="cmd" class="mono" required placeholder="uv run uvicorn app.main:app --reload"></label>
@@ -114,22 +171,6 @@
   <div id="results"></div>
 </dialog>
 
-<dialog id="setDialog">
-  <form method="dialog" id="setForm">
-    <h2 data-t="settings"></h2>
-    <label><span data-t="language"></span><select name="lang"><option value="en">English</option><option value="it">Italiano</option><option value="pt">Português</option></select></label>
-    <label><span data-t="appearance"></span><select name="theme"><option value="dark" data-t="dark"></option><option value="light" data-t="light"></option></select></label>
-    <label><span data-t="defaultShell"></span><select name="shell"><option>PowerShell</option><option>CMD</option><option>Git Bash</option></select></label>
-    <label><span data-t="fontSize"></span><select name="size"><option value="12">12</option><option value="13">13</option><option value="15">15</option><option value="17">17</option></select></label>
-    <label><span data-t="onClose"></span><select name="onClose"><option value="tray" data-t="toTray"></option><option value="quit" data-t="toQuit"></option></select></label>
-    <div class="buttons transfer">
-      <button type="button" data-do="exportData" data-t="exportData"></button>
-      <button type="button" data-do="importData" data-t="importData"></button>
-    </div>
-    <div class="buttons"><button class="primary" data-t="done"></button></div>
-  </form>
-</dialog>
-
 <script src="vendor/qtwebchannel/qwebchannel.js"></script>
 <script src="vendor/xterm/xterm.js"></script>
 <script src="vendor/xterm/addon-fit.js"></script>
@@ -143,6 +184,7 @@
 <script src="js/terminal.js"></script>
 <script src="js/requests.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/statusbar.js"></script>
 <script src="js/report.js"></script>
 <script src="js/project.js"></script>
 <script src="js/dashboard.js"></script>

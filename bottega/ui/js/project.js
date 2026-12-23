@@ -29,7 +29,7 @@ function cancelStart(project) {
   starting.delete(project.id);
 }
 function startProject(project) {
-  const list = project.commands.filter(command => command.boot);
+  const list = project.commands.filter(command => command.boot && !command.terminal);
   const rows = list.map((command, i) => el("div", { className: "list-item" }, el("span", { className: "pill", textContent: i + 1 }),
     el("div", {}, el("strong", { textContent: command.name }), el("code", { textContent: command.cmd }))));
   toolDialog(`${t("startAll")}: ${project.name}`, list.length ? t("startAllText") : t("startAllNone"), [el("div", { className: "list" }, ...rows)],
@@ -64,10 +64,13 @@ async function detectCommands(project) {
 function repoJson(project) {
   const clean = text => redact(text).text;
   const headers = request => headerLines(request).filter(line => !SENSITIVE_NAME.test(line.split(":")[0].trim())).map(clean);
+  const description = entry => entry.desc ? clean(entry.desc) : undefined;
   return JSON.stringify({
     name: project.name,
-    commands: project.commands.map(c => ({ name: c.name, command: clean(c.cmd), shell: c.shell, sub: c.sub || undefined, port: c.port || undefined, startWithProject: c.boot || undefined })),
-    requests: project.requests.map(r => ({ name: r.name, method: r.method, url: clean(r.url), headers: headers(r).length ? headers(r) : undefined })),
+    commands: project.commands.map(c => c.terminal
+      ? { name: c.name, description: description(c), terminal: true, shell: c.shell, sub: c.sub || undefined }
+      : { name: c.name, description: description(c), command: clean(c.cmd), shell: c.shell, sub: c.sub || undefined, port: c.port || undefined, startWithProject: c.boot || undefined }),
+    requests: project.requests.map(r => ({ name: r.name, description: description(r), method: r.method, url: clean(r.url), headers: headers(r).length ? headers(r) : undefined })),
   }, null, 2);
 }
 function showRepo(project) {
@@ -85,17 +88,22 @@ function showRepo(project) {
 }
 async function showImport(project) {
   const file = await api.project.readRepo(project.path);
-  const commands = (file?.commands || []).filter(n => !project.commands.some(c => c.cmd === n.cmd && (c.sub || "") === n.sub));
+  /* terminals have no command to tell them apart: their name does */
+  const same = (c, n) => (n.terminal ? c.terminal && c.name === n.name : c.cmd === n.cmd) && (c.sub || "") === n.sub;
+  const commands = (file?.commands || []).filter(n => !project.commands.some(c => same(c, n)));
   const requests = (file?.requests || []).filter(n => !project.requests.some(r => r.method === n.method && r.url === n.url));
   const count = commands.length + requests.length;
   const rows = [
-    ...commands.map(c => listItem(c.name, c.sub ? `${c.cmd}   (${c.shell}, ${c.sub})` : `${c.cmd}   (${c.shell})`)),
+    ...commands.map(c => {
+      const what = c.terminal ? t("kindTerminal") : c.cmd;
+      return listItem(c.name, c.sub ? `${what}   (${c.shell}, ${c.sub})` : `${what}   (${c.shell})`);
+    }),
     ...requests.map(r => listItem(r.name, `${r.method} ${r.url}`)),
   ];
   toolDialog(`${t("repoImport")}: ${project.name}`, !file ? t("repoNone") : count ? t("repoNew") : t("detectNone"),
     [el("div", { className: "list wrap" }, ...rows)],
     count ? [button(t("addAll"), () => {
-      commands.forEach(c => project.commands.push(newCommandItem(c)));
+      commands.forEach(c => project.commands.push(newCommandItem(c.terminal ? { ...c, cmd: "", port: null, boot: false } : c)));
       requests.forEach(r => project.requests.push({ id: uid(), folder: null, ...r }));
       project.open = true;
       $("toolDialog").close();

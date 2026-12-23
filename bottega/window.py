@@ -76,7 +76,7 @@ class WindowController(QObject):
         super().__init__(view)
         self.view = view
         self.sessions = sessions
-        self.on_close = "tray"
+        self.on_close = "quit"
         self.lang = "en"
         self._quit_app = QApplication.quit if quit_app is None else quit_app
         self._quitting = False
@@ -85,6 +85,9 @@ class WindowController(QObject):
         self.request_flush: Callable[[], None] | None = None
         self.save_failed: Callable[[], bool] = lambda: False
         self._asking = False
+        # tells the page, which drops the rounded corners of a maximized window
+        self.on_maximized: Callable[[bool], None] | None = None
+        self._told_maximized = False
         self._deadline = QTimer(self, singleShot=True)
         self._deadline.timeout.connect(self._finish_quit)
         self._session_closing = False  # Windows is closing the windows to log off
@@ -98,6 +101,8 @@ class WindowController(QObject):
             | Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowMinMaxButtonsHint
         )
+        # The corners the page rounds are see-through. Only takes effect before the first show.
+        view.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         view.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
         view.resize(*DEFAULT_SIZE)
         icon = QIcon(str(UI_DIR / "logo.ico"))
@@ -172,6 +177,14 @@ class WindowController(QObject):
         if handle is not None and edge in EDGES and not self._is_maximized():
             handle.startSystemResize(EDGES[edge])
 
+    def notify_maximized(self, *, again: bool = False) -> None:
+        """Call ``on_maximized`` if the state changed, or regardless with ``again``."""
+        maximized = self._is_maximized()
+        if again or maximized != self._told_maximized:
+            self._told_maximized = maximized
+            if self.on_maximized is not None:
+                self.on_maximized(maximized)
+
     def _restore_under_cursor(self) -> None:
         """Keep the top bar under the mouse when a maximized window is dragged."""
         cursor = QCursor.pos()
@@ -231,11 +244,17 @@ class WindowController(QObject):
         self._finished = True
         if self.sessions is not None:
             self.sessions.kill_all()
+        self.dispose()
+        self.view.close()
+        self._quit_app()
+
+    def dispose(self) -> None:
+        """Stop watching the view, so that closing it from here on is just closing it."""
+        self._deadline.stop()
         self._timer.stop()
         self.tray.hide()
         self._save_placement()
-        self.view.close()
-        self._quit_app()
+        self.view.removeEventFilter(self)
 
     def watch_instance(self, server: QLocalServer) -> None:
         """Come to the front whenever another instance knocks on ``server``."""
@@ -313,6 +332,8 @@ class WindowController(QObject):
                 normal = self._placement.value("normal")
                 if isinstance(normal, QRect) and normal.isValid():
                     self._maximize(_reachable(normal))
+        if kind in (QEvent.Type.Resize, QEvent.Type.Move, QEvent.Type.WindowStateChange):
+            self.notify_maximized()
         return False
 
 

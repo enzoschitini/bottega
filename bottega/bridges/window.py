@@ -35,6 +35,8 @@ class WindowBridge(QObject):
     @Slot(str)
     def applySettings(self, text):
         self.controller.apply_settings(json.loads(text))
+        # sent when the page starts: a window restored as maximized was not announced to it yet
+        self.controller.notify_maximized(again=True)
 
     @Slot()
     def quit(self):
@@ -55,4 +57,6 @@ def create(context):
         controller.save_failed = lambda: store.failed
     if hasattr(context.view, "page"):
         controller.request_flush = lambda: context.view.page().runJavaScript("flushBeforeQuit()")
+        controller.on_maximized = lambda on: context.view.page().runJavaScript(
+            f"window.setMaximized && setMaximized({'true' if on else 'false'})")
     return WindowBridge(controller, context.view)

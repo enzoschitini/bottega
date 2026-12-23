@@ -3,6 +3,9 @@
    are retranslated by applySettings(). Another file can add keys with addText({key: [en, it, pt]}). */
 const LANGS = ["en", "it", "pt"];
 const TEXT = {
+  "kindTerminal": ["Terminal", "Terminale", "Terminal"],
+  "description": ["Description (optional)", "Descrizione (facoltativa)", "Descrição (opcional)"],
+  "descPh": ["What it is for", "A cosa serve", "Para que serve"],
   "close": ["Close", "Chiudi", "Fechar"],
   "minimize": ["Minimize", "Riduci a icona", "Minimizar"],
   "fullscreen": ["Full screen", "Schermo intero", "Tela cheia"],

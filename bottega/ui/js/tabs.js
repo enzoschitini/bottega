@@ -1,6 +1,9 @@
 /* Open tabs, one element per tab, and everything drawn around them.
 
-   A view is registered per tab kind ("command", "session", "request"):
+   A tab is a saved item ("command", "request", "terminal") or a free terminal ("session"),
+   which belongs to the project it was opened from (`tab.project`) or to none.
+
+   A view is registered per tab kind:
      create(tab) -> element        called once, when the tab opens
      update(tab, element)          on every render while the tab is the visible one
      destroy(tab, element)         when the tab closes
@@ -19,6 +22,15 @@ const registerView = (kind, view) => views[kind] = view;
 const tabOf = id => tabs.find(tab => tab.id === id);
 const currentTab = () => tabOf(active);
 const call = (tab, method) => tab && views[tab.kind][method]?.(tab, tab.element);
+/* a saved terminal is stored among the commands, but has a kind of its own on screen */
+const tabKind = found => !found ? null : found.item.terminal ? "terminal" : found.kind;
+const isShell = tab => tab?.kind === "session" || tab?.kind === "terminal";
+/* the project a tab belongs to, or null: a free terminal stays open when its project is removed */
+function projectOf(tab) {
+  if (!tab) return null;
+  if (tab.kind !== "session") return findItem(tab.id)?.project || null;
+  return state.data.projects.find(project => project.id === tab.project) || null;
+}
 
 function addTab(tab) {
   tab.state = "idle";
@@ -46,7 +58,7 @@ function step(from, to) {
 function openItem(id) {
   const found = findItem(id);
   if (!found) return;
-  if (!tabOf(id)) addTab({ id, kind: found.kind });
+  if (!tabOf(id)) addTab({ id, kind: tabKind(found) });
   go(id);
   call(tabOf(id), "focus");
 }
@@ -55,11 +67,12 @@ function runCommand(id) {
   openItem(id);
   const tab = tabOf(id);
   if (tab?.kind === "command" && tab.state !== "run") startProcess(tab, findItem(id).item.cmd);
+  else if (tab?.kind === "terminal" && (tab.state === "done" || tab.state === "fail")) restartSession(tab);
 }
 /* runs, or runs again, without leaving the screen the user is on */
 async function runInBackground(id) {
   const found = findItem(id);
-  if (found?.kind !== "command") return;
+  if (tabKind(found) !== "command") return;
   if (!tabOf(id)) addTab({ id, kind: "command" });
   const tab = tabOf(id);
   if (tab.restarting) return;
@@ -75,7 +88,7 @@ async function runInBackground(id) {
 function refreshTab() {
   const tab = currentTab();
   if (!tab) return;
-  if (tab.kind === "session") return restartSession(tab);
+  if (isShell(tab)) return restartSession(tab);
   restartCommand(tab.id);
 }
 /* stops, empties the output and runs the saved command; for a request, sends it again */
@@ -87,6 +100,7 @@ async function restartCommand(id) {
     return call(tabOf(id), "submit");
   }
   if (tab.kind === "request") return call(tab, "submit");
+  if (tab.kind === "terminal") return restartSession(tab);
   if (tab.kind !== "command" || tab.restarting) return;
   tab.restarting = true;
   try { await stopProcess(tab); } finally { delete tab.restarting; }
@@ -118,10 +132,15 @@ function closeTab(id) {
   render();
 }
 function newSession() {
-  const project = findItem(active)?.project || state.data.projects[0];
+  /* in the folder of the project on screen; from anywhere else, at the root of the computer */
+  const project = projectOf(currentTab());
+  if (project && !project.open) {
+    project.open = true;
+    save();
+  }
   const n = ++sessionCount;
   const id = "s" + n;
-  addTab({ id, kind: "session", n, shell: state.data.settings.shell, cwd: project?.path || "C:\\" });
+  addTab({ id, kind: "session", n, project: project?.id ?? null, shell: state.data.settings.shell, cwd: project?.path || "C:\\" });
   go(id);
   call(tabOf(id), "focus");
 }
@@ -153,7 +172,12 @@ const HUES = ["#3987e5", "#d95926", "#199e70", "#9085e9", "#c98500"];
 const closedGroups = new Set();
 let lastActive = null;
 
-const tabName = tab => tab.kind === "session" ? t("session", { n: tab.n }) : findItem(tab.id).item.name;
+function tabName(tab) {
+  if (tab.kind !== "session") return findItem(tab.id).item.name;
+  /* grouped tabs already carry the name of the project */
+  const project = !prefs().grouped && projectOf(tab);
+  return t("session", { n: tab.n }) + (project ? " · " + project.name : "");
+}
 const runningCommands = () => tabs.filter(tab => tab.kind === "command" && tab.state === "run").length;
 
 function tabNode(s) {
@@ -166,8 +190,8 @@ function tabNode(s) {
   return node;
 }
 function groupOf(tab) {
-  if (tab.kind === "session") return { key: "terminals", name: t("terminals"), hue: "#8e8e93" };
-  const { project } = findItem(tab.id);
+  const project = projectOf(tab);
+  if (!project) return { key: "terminals", name: t("terminals"), hue: "#8e8e93" };
   return { key: project.id, name: project.name, hue: HUES[state.data.projects.indexOf(project) % HUES.length] };
 }
 /* like the tab groups of a browser; going to a tab of a closed group opens it */
@@ -198,15 +222,57 @@ function closeAllTabs() {
   [...tabs].forEach(tab => removeTab(tab.id));
   render();
 }
+/* Only this part of the tab bar scrolls: with the wheel or by dragging it, with no scrollbar.
+   It is kept between renders, so that it stays where the user left it. */
+const strip = el("div", { className: "strip" });
+let grabbed = null, dragged = false, revealed = null;
+strip.addEventListener("wheel", e => {
+  strip.scrollLeft += e.deltaY || e.deltaX;
+  e.preventDefault();
+}, { passive: false });
+strip.addEventListener("mousedown", e => {
+  dragged = false;
+  if (e.button !== 0 || strip.scrollWidth <= strip.clientWidth) return;
+  e.stopPropagation(); /* here a drag scrolls the tabs; it does not move the window */
+  grabbed = { x: e.clientX, left: strip.scrollLeft };
+});
+document.addEventListener("mousemove", e => {
+  if (!grabbed || (!dragged && Math.abs(e.clientX - grabbed.x) < 4)) return;
+  dragged = true;
+  strip.scrollLeft = grabbed.left + grabbed.x - e.clientX;
+});
+document.addEventListener("mouseup", () => grabbed = null);
+/* the click that ends a drag does not select or close anything */
+strip.addEventListener("click", e => {
+  if (!dragged) return;
+  dragged = false;
+  e.stopPropagation();
+}, true);
+/* a tab that has just become the active one is scrolled into the strip */
+function reveal() {
+  const tab = strip.querySelector(".tab.on");
+  if (tab && active !== revealed) {
+    const box = tab.getBoundingClientRect(), frame = strip.getBoundingClientRect();
+    /* the first tab of a group brings the name of the group with it */
+    const left = tab.previousElementSibling?.classList.contains("group-chip") ? tab.parentElement.getBoundingClientRect().left : box.left;
+    if (left < frame.left) strip.scrollLeft -= frame.left - left + 4;
+    else if (box.right > frame.right) strip.scrollLeft += box.right - frame.right + 4;
+  }
+  revealed = active;
+}
 function renderTabs() {
   const grouped = prefs().grouped;
   $("tabs").hidden = !tabs.length;
   if (!tabs.length) return $("tabs").replaceChildren();
+  const at = strip.scrollLeft;
+  strip.replaceChildren(...(grouped ? groupedTabs() : tabs.map(tabNode)));
   $("tabs").replaceChildren(
     el("button", { className: "group-toggle", title: t("groupTabs"), ariaLabel: t("groupTabs"), ariaPressed: String(grouped),
       innerHTML: '<svg viewBox="0 0 16 16"><path d="M2 2.500h5v5H2zM9 2.500h5v5H9zM2 9.500h12v4H2z"/></svg>', onclick: () => actions.groupTabs() }),
-    ...(grouped ? groupedTabs() : tabs.map(tabNode)),
+    strip,
     el("button", { className: "close-all", textContent: "✕ " + t("closeAll"), onclick: closeAllTabs }));
+  strip.scrollLeft = at;
+  reveal();
 }
 actions.groupTabs = () => { prefs().grouped = !prefs().grouped; closedGroups.clear(); save(); };
 function renderView() {
@@ -224,10 +290,12 @@ function renderView() {
 function renderChrome() {
   const tab = currentTab();
   const info = tab && tab.kind !== "session" ? findItem(tab.id) : null;
+  const project = projectOf(tab);
   const muted = textContent => el("span", { className: "cwd", textContent });
   $("cmdline").replaceChildren(...(
     !tab ? [muted(t("searchHint"))]
-    : tab.kind === "session" ? [muted(tab.cwd)]
+    : tab.kind === "session" ? [...(project ? [muted(project.name + " ")] : []), muted(tab.cwd)]
+    : tab.kind === "terminal" ? [muted(project.name + " "), muted(cwdOf(project, info.item))]
     : tab.kind === "request" ? [muted(info.item.method + " "), resolveUrl(info.item, info.project)]
     : [muted(info.project.name + " "), info.item.cmd]));
   $("address").classList.toggle("running", tab?.state === "run");
@@ -237,7 +305,7 @@ function renderChrome() {
   let left = t("noSession");
   if (tab) {
     const shell = tab.kind === "session" ? tab.shell : info.kind === "command" ? info.item.shell : null;
-    left = views[tab.kind].status?.(tab) ?? [label[tab.state], shell, info?.kind === "command" && tab.state === "idle" ? t("enterRun") : null].filter(Boolean).join(", ");
+    left = views[tab.kind].status?.(tab) ?? [label[tab.state], shell, tab.kind === "command" && tab.state === "idle" ? t("enterRun") : null].filter(Boolean).join(", ");
   }
   $("statusL").textContent = left;
   $("statusR").textContent = t("running", { n: runningCommands() });
@@ -246,7 +314,7 @@ function renderChrome() {
 }
 function render() {
   /* tabs of items that were deleted (or replaced by an import) */
-  for (const tab of [...tabs]) if (tab.kind !== "session" && !findItem(tab.id)) removeTab(tab.id);
+  for (const tab of [...tabs]) if (tab.kind !== "session" && tabKind(findItem(tab.id)) !== tab.kind) removeTab(tab.id);
   renderSidebar();
   renderTabs();
   renderFavs();

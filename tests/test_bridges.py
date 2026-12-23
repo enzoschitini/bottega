@@ -7,7 +7,7 @@ from bottega import web
 
 
 def test_bridges_registered(js):
-    assert js("Object.keys(api).sort()") == ["http", "project", "store", "terminal", "windowApi"]
+    assert js("Object.keys(api).sort()") == ["http", "project", "store", "system", "terminal", "windowApi"]
 
 
 def test_store_load_returns_empty_data(js):
@@ -24,6 +24,7 @@ def test_every_slot_and_signal_of_the_contract_exists(js):
         "terminal": ["start", "write", "resize", "kill", "shells", "output", "exited"],
         "store": ["load", "save", "exportData", "importData", "pickFolder"],
         "http": ["send", "waitPort", "cancel", "toCurl", "fromCurl", "response", "portReady"],
+        "system": ["stats", "keepAwake"],
         "windowApi": ["minimize", "close", "toggleMaximize", "startDrag", "startResize",
                       "applySettings", "quit", "flushed"],
     }

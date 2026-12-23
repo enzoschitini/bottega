@@ -1,4 +1,4 @@
-/* Command and session tabs: one xterm.js screen per tab, fed by the `terminal` bridge.
+/* Command, session and saved terminal tabs: one xterm.js screen per tab, fed by the `terminal` bridge.
    Used by tabs.js: startProcess(tab, command) and stopProcess(tab).
 
    tab.io = { term, fit, screen, sid, used, started, refocused }
@@ -15,7 +15,8 @@ const promptOf = (shell, cwd) => shell === "Git Bash" ? `${cwd} $` : shell === "
 function placeOf(tab) {
   if (tab.kind === "session") return { shell: tab.shell, cwd: tab.cwd, command: "" };
   const { item, project } = findItem(tab.id);
-  return { shell: item.shell, cwd: cwdOf(project, item), command: item.cmd };
+  /* a saved terminal is an interactive shell: whatever its data says, nothing is run */
+  return { shell: item.shell, cwd: cwdOf(project, item), command: tab.kind === "terminal" ? "" : item.cmd };
 }
 const terminalTabs = () => tabs.filter(tab => tab.io);
 const tabOfRun = sid => terminalTabs().find(tab => tab.io.sid === sid);
@@ -142,6 +143,7 @@ async function restartSession(tab) {
   try { await stopProcess(tab); } finally { delete tab.restarting; }
   if (tabOf(tab.id) !== tab) return;
   tab.state = "idle";
+  render();
   tab.io.term.write("\x1bc");
   startProcess(tab, "");
   call(tab, "focus");
@@ -323,7 +325,7 @@ registerView("command", {
     tab.io.term.write("\x1bc");
   },
 });
-registerView("session", {
+const shellView = {
   ...terminalView,
   create: terminalElement,
   show(tab) {
@@ -333,7 +335,9 @@ registerView("session", {
     startProcess(tab, ""); /* an interactive shell */
   },
   focus(tab) { tab.io.term.focus(); },
-});
+};
+registerView("session", shellView);
+registerView("terminal", shellView);
 
 document.addEventListener("settingschange", () => {
   for (const tab of terminalTabs()) {

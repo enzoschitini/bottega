@@ -1,4 +1,4 @@
-/* Stand-in for the four bridge objects when the interface is opened in an ordinary browser.
+/* Stand-in for the bridge objects when the interface is opened in an ordinary browser.
    Same shape as QWebChannel objects: the last argument of a slot call receives the result,
    compound values are JSON strings and signals have connect(). Nothing is executed or sent. */
 function createMockBridge() {
@@ -12,7 +12,7 @@ function createMockBridge() {
     const result = fn(...args);
     if (done) setTimeout(done, 0, result);
   };
-  let data = { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "tray" }, projects: [] };
+  let data = { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on" }, projects: [] };
   const output = signal(), exited = signal(), response = signal(), portReady = signal();
   return {
     terminal: {
@@ -52,6 +52,10 @@ function createMockBridge() {
       detect: slot(() => "[]"),
       readRepo: slot(() => ""),
       writeRepo: slot(() => ""),
+    },
+    system: {
+      stats: slot(() => JSON.stringify({ cpu: 12, mem: 48, gpu: null })),
+      keepAwake: slot(on => on),
     },
     windowApi: Object.fromEntries(
       ["minimize", "close", "toggleMaximize", "startDrag", "startResize", "applySettings", "quit", "flushed"].map(name => [name, slot(() => {})])),
