@@ -208,8 +208,6 @@ kbd { font: 12px var(--mono); color: var(--text); background: var(--pill); borde
 .version li { display: flex; align-items: center; gap: 10px; }
 .version li::before { content: ""; width: 5px; height: 9px; margin: -3px 4px 0; border: solid var(--term-ok); border-width: 0 2px 2px 0; rotate: 45deg; }
 .version.featured .btn { align-self: stretch; padding: 16px; font-size: 16.5px; }
-.more { display: table; margin: 26px auto 0; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); }
-.more:hover { color: #fff; border-color: currentColor; }
 
 /* faq */
 :root { interpolate-size: allow-keywords; }
@@ -315,7 +313,7 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
 /* light theme: same palette as the app's light mode */
 :root[data-theme="light"] { color-scheme: light; --bg: #ffffff; --chrome: #f6f6f7; --side: #ececee; --pill: #e6e6e9; --pill-on: #ffffff; --line: #d2d2d7; --text: #1d1d1f; --muted: #5f5f66; --accent: #0a66d6; --ok: #1f9d45; --term-ok: #137a35; --term-err: #c0271c; --term-info: #0a62c9; }
 :root[data-theme="light"] .scrolled .bar { background: #ffffffd9; border-color: #0000001a; box-shadow: 0 16px 40px -18px #0004; }
-:root[data-theme="light"] .bar nav a:hover, :root[data-theme="light"] .bar nav a.on, :root[data-theme="light"] .langs button[aria-pressed="true"], :root[data-theme="light"] .cols strong, :root[data-theme="light"] .cols nav a:hover, :root[data-theme="light"] .totop:hover, :root[data-theme="light"] .more:hover, :root[data-theme="light"] h1 { color: var(--text); }
+:root[data-theme="light"] .bar nav a:hover, :root[data-theme="light"] .bar nav a.on, :root[data-theme="light"] .langs button[aria-pressed="true"], :root[data-theme="light"] .cols strong, :root[data-theme="light"] .cols nav a:hover, :root[data-theme="light"] .totop:hover, :root[data-theme="light"] h1 { color: var(--text); }
 :root[data-theme="light"] #navPill { background: #0000000d; box-shadow: inset 0 0 0 1px #00000012; }
 :root[data-theme="light"] .langs { background: #0000000d; }
 :root[data-theme="light"] .langs i { box-shadow: 0 1px 3px #0002; }
@@ -626,7 +624,6 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
           <a class="btn alt" href="https://github.com/enzoschitini/bottega" target="_blank" rel="noopener" data-t="github"></a>
         </div>
       </div>
-      <a class="more" href="#" data-fake data-t="older"></a>
     </div>
   </section>
 
@@ -669,8 +666,8 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
         <a class="btn alt" href="https://github.com/enzoschitini/bottega" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" data-github></svg><span data-t="github"></span></a>
       </div>
       <nav><strong data-t="footProduct"></strong><a href="#features" data-t="navFeatures"></a><a href="#how" data-t="navHow"></a><a href="#downloads" data-t="navDownloads"></a><a href="#faq" data-t="navFaq"></a></nav>
-      <nav><strong data-t="footProject"></strong><a href="#" data-fake data-t="footDocs"></a><a href="#" data-fake data-t="footChanges"></a><a href="#" data-fake data-t="footReport"></a></nav>
-      <nav><strong data-t="footLegal"></strong><a href="https://github.com/enzoschitini/bottega/blob/main/LICENSE" target="_blank" rel="noopener" data-t="footLicense"></a><a href="#" data-fake data-t="footPrivacy"></a></nav>
+      <nav><strong data-t="footProject"></strong><a href="https://github.com/enzoschitini/bottega#readme" target="_blank" rel="noopener" data-t="footDocs"></a><a href="https://github.com/enzoschitini/bottega/commits/main" target="_blank" rel="noopener" data-t="footChanges"></a><a href="https://github.com/enzoschitini/bottega/issues/new" target="_blank" rel="noopener" data-t="footReport"></a></nav>
+      <nav><strong data-t="footLegal"></strong><a href="https://github.com/enzoschitini/bottega/blob/main/LICENSE" target="_blank" rel="noopener" data-t="footLicense"></a><a href="https://github.com/enzoschitini/bottega#seus-dados" target="_blank" rel="noopener" data-t="footPrivacy"></a></nav>
     </div>
     <div class="legal"><span>© 2026 Bottega</span><span data-t="footPreview"></span><a class="totop" href="#top" data-t="toTop"></a></div>
   </div>
@@ -2758,7 +2755,6 @@ const TEXT = {
   d1Text: ['Adds Bottega to the Start menu.', 'Aggiunge Bottega al menu Start.', 'Coloca o Bottega no menu Iniciar.'],
   d3Title: ["Source code", "Codice sorgente", "Código-fonte"],
   d3Text: ["Read it, build it yourself or contribute.", "Leggilo, compilalo da te o contribuisci.", "Leia, gere sua própria versão ou contribua."],
-  older: ["See previous versions", "Vedi le versioni precedenti", "Ver versões anteriores"],
   faqTitle: ["Questions", "Domande frequenti", "Tirando dúvidas"],
   faqLead: ["What people usually ask before installing.", "Quello che di solito si chiede prima di installare.", "O que costumam perguntar antes de instalar."],
   q1: ["Is Bottega free?", "Bottega è gratuito?", "O Bottega é grátis?"],
@@ -2878,7 +2874,6 @@ for (const img of document.querySelectorAll("[data-logo]")) img.src = icon;
 for (const svg of document.querySelectorAll("[data-github]")) svg.innerHTML = '<path fill="currentColor" stroke="none" d="M8 .5a7.5 7.5 0 0 0-2.4 14.6c.4.1.5-.2.5-.4v-1.3c-2.1.5-2.5-1-2.5-1-.3-.9-.8-1.1-.8-1.1-.7-.5 0-.5 0-.5.8 0 1.2.8 1.2.8.7 1.200 1.800.8 2.200.6.1-.5.3-.8.5-1-1.700-.2-3.400-.8-3.400-3.700 0-.8.3-1.500.8-2-.1-.2-.3-1 .1-2 0 0 .6-.2 2.100.8a7 7 0 0 1 3.800 0c1.400-1 2.100-.8 2.100-.8.4 1 .1 1.800.1 2 .5.5.8 1.200.8 2 0 2.900-1.800 3.500-3.400 3.700.3.2.5.7.5 1.400v2.100c0 .2.100.5.500.4A7.500 7.500 0 0 0 8 .5z"/>';
 
 document.addEventListener("click", e => {
-  if (e.target.closest("[data-fake]")) e.preventDefault();
   const button = e.target.closest("[data-lang]");
   if (button) setLang(button.dataset.lang);
 });
@@ -2993,7 +2988,9 @@ new IntersectionObserver(([e]) => {
 
 /* the hero is the same app, played by an autopilot; visitors only watch */
 const QUIET = "<script>window.quiet = true; const focusIt = HTMLElement.prototype.focus;" +
-  "HTMLElement.prototype.focus = function (o) { if (!window.quiet) focusIt.call(this, { preventScroll: true, ...o }); };</scr" + "ipt>";
+  "HTMLElement.prototype.focus = function (o) { if (!window.quiet) focusIt.call(this, { preventScroll: true, ...o }); };" +
+  "HTMLDialogElement.prototype.showModal = function () { this.open = true; };</scr" + "ipt>" +
+  "<style>dialog[open] { position: fixed; inset: 0; z-index: 50; margin: auto; box-shadow: 0 0 0 100vmax #0008; }</style>";
 let tour = 0;
 const later = ms => new Promise(done => { tour = setTimeout(done, ms); });
 function loadHero() {
