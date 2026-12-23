@@ -1,6 +1,6 @@
 /* The application data (the content of data.json) and small helpers used everywhere. */
 const state = {
-  data: { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "tray" }, projects: [] },
+  data: { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on" }, projects: [] },
   shells: ["PowerShell", "CMD", "Git Bash"], /* replaced by the installed ones at start */
   loaded: false, /* nothing is saved before the file has been read */
 };

@@ -8,7 +8,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
-from bottega.bridges import Context, http, project, store, terminal, window
+from bottega.bridges import Context, http, project, store, system, terminal, window
 from bottega.paths import default_data_dir
 from bottega.web import START_URL, locked_down_view, register_scheme
 from bottega.window import single_instance
@@ -23,7 +23,7 @@ def prepare_environment() -> None:
 
 
 # Name on the channel -> module with the factory. Order matters: see bottega.bridges.
-BRIDGES = {"terminal": terminal, "store": store, "http": http, "project": project, "windowApi": window}
+BRIDGES = {"terminal": terminal, "store": store, "http": http, "project": project, "windowApi": window, "system": system}
 
 
 def create_view(data_dir: str) -> QWebEngineView:
@@ -44,6 +44,8 @@ def dispose_view(view: QWebEngineView) -> None:
     manager = view.bridges["terminal"].manager
     if manager is not None:
         manager.kill_all()
+    view.bridges["system"].release()
+    view.bridges["windowApi"].controller.dispose()  # closing is not the user's red button
     view.close()
     if instance := getattr(view, "instance", None):
         instance.close()

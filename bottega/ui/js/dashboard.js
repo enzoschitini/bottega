@@ -72,6 +72,7 @@ function processRow(command) {
     cell(command.port || "—", "n"), time, measure("cpu"), measure("mem"), buttons);
 }
 function processCard(project, index) {
+  const commands = project.commands.filter(c => !c.terminal); /* terminals are not processes */
   const up = project.commands.filter(c => tabOf(c.id)?.state === "run").length;
   const failed = project.commands.filter(c => tabOf(c.id)?.state === "fail").length;
   const toggle = el("button", { className: "card-toggle", ariaExpanded: String(!!project.dash), onclick: () => {
@@ -81,7 +82,7 @@ function processCard(project, index) {
   } },
     el("span", { className: "chev", textContent: "▸" }),
     el("h2", { textContent: project.name }),
-    el("span", { className: "pill" + (up ? " run" : ""), textContent: `${up}/${project.commands.length}` }));
+    el("span", { className: "pill" + (up ? " run" : ""), textContent: `${up}/${commands.length}` }));
   if (failed) toggle.append(el("span", { className: "pill fail", textContent: `${t("stFail")}: ${failed}` }));
   const all = up ? iconButton("stop", t("stopAll") + ": " + project.name, () => stopProject(project))
     : iconButton("play", t("startAll") + ": " + project.name, () => startProject(project), "go");
@@ -91,7 +92,7 @@ function processCard(project, index) {
     el("div", { className: "scroll", hidden: !project.dash }, el("table", {},
       el("thead", {}, el("tr", {}, ...columns.map(([key, width, className = ""]) =>
         el("th", { textContent: TEXT[key] ? t(key) : key, className, style: `width:${width}%` })))),
-      el("tbody", {}, ...project.commands.map(processRow)))));
+      el("tbody", {}, ...commands.map(processRow)))));
 }
 
 /* --- metrics --------------------------------------------------------------------------------- */
@@ -141,7 +142,7 @@ function resetMetrics() {
 /* --- the screen ------------------------------------------------------------------------------ */
 function renderHome() {
   const view = prefs().view;
-  const failed = allCommands().find(x => tabOf(x.item.id)?.state === "fail")?.item;
+  const failed = allCommands().find(x => !x.item.terminal && tabOf(x.item.id)?.state === "fail")?.item;
   const count = runningCommands();
   const mood = failed ? "worry" : count ? "work" : "sleep";
   const line = failed ? t("petWorry", { x: failed.name }) : t(count ? "petWork" : "petSleep");

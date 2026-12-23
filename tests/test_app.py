@@ -1,6 +1,11 @@
 """The application put together: single instance, saving on quit, data buttons and warnings."""
 
 import json
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent
@@ -8,6 +13,7 @@ from PySide6.QtWidgets import QSystemTrayIcon
 
 from bottega import app as bottega_app
 from bottega import dialogs
+from bottega.core.terminal import win32
 
 from helpers import page_is_ready, run_js, wait_until
 
@@ -109,3 +115,108 @@ def test_damaged_data_with_no_usable_backup_is_announced(request, data_dir, dama
 
 def test_a_first_run_announces_nothing(js):
     assert js("$('notice').hidden") is True
+
+
+# --- the red button ends the whole process -------------------------------------------------
+
+# Runs the real entry point; once the page is ready it opens a terminal and a command, leaves a
+# request waiting for an answer that never comes, and clicks the red button.
+LAUNCHER = """
+import json, sys
+from pathlib import Path
+from PySide6.QtCore import QTimer
+from bottega import app
+from bottega.__main__ import main
+
+project, url, flag = sys.argv[1:4]
+start = app.start
+
+def started(data_dir):
+    view = start(data_dir)
+    run = view.page().runJavaScript
+    bridges = view.bridges
+
+    def when_ready(ready):
+        if ready is not True:
+            QTimer.singleShot(50, poll)
+            return
+        manager = bridges["terminal"].manager
+        manager.start("shell", "CMD", project)
+        manager.start("command", "CMD", project, "ping -n 120 127.0.0.1 >nul")
+        bridges["http"].send("r", json.dumps({"method": "GET", "url": url, "headers": "", "body": ""}))
+        bridges["system"].stats()
+        bridges["system"].keepAwake(True)
+        QTimer.singleShot(500, click)
+
+    def click():
+        Path(flag).write_text("ready")
+        wait()
+
+    def wait():  # until the test has noted the child processes
+        if Path(flag).exists():
+            QTimer.singleShot(50, wait)
+        else:
+            run("document.querySelector('[data-do=close]').click()")
+
+    def poll():
+        run("window.appReady === true", 0, when_ready)
+
+    poll()
+    return view
+
+app.start = started
+sys.exit(main())
+"""
+
+
+def descendants(pid):
+    found, parents = [], [pid]
+    processes = win32._processes()
+    while parents:
+        parent = parents.pop()
+        children = [child for child, of in processes if of == parent and child not in found]
+        found += children
+        parents += children
+    return found
+
+
+def test_the_red_button_ends_the_process_and_everything_it_started(tmp_path, data_dir):
+    project = tmp_path / "project"
+    project.mkdir()
+    flag = tmp_path / "ready"
+    silent = socket.socket()  # accepts and never answers
+    silent.bind(("127.0.0.1", 0))
+    silent.listen()
+    url = f"http://127.0.0.1:{silent.getsockname()[1]}/"
+    root = Path(__file__).resolve().parent.parent
+    env = {**os.environ, "BOTTEGA_DATA_DIR": str(data_dir), "PYTHONPATH": str(root)}
+    log = tmp_path / "app.log"
+    handles = {}
+    with silent, log.open("w") as output:
+        process = subprocess.Popen(
+            [sys.executable, "-c", LAUNCHER, str(project), url, str(flag)],
+            cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            assert wait_until(lambda: flag.exists() or process.poll() is not None, 40), log.read_text()
+            assert process.poll() is None, log.read_text()
+            # handles held from here on: a process number cannot be reused under them
+            handles = {pid: win32.open_process(pid) for pid in descendants(process.pid)}
+            handles = {pid: handle for pid, handle in handles.items() if handle}
+            assert len(handles) >= 3, handles  # web engine, shell, command
+            flag.unlink()
+            assert wait_until(lambda: process.poll() is not None, 20), (
+                f"still running: {log.read_text()}")
+            assert process.returncode == 0, log.read_text()
+
+            def alive():
+                return [pid for pid, handle in handles.items() if not win32.has_exited(handle)]
+
+            assert wait_until(lambda: not alive(), 10), f"left behind: {alive()}"
+        finally:
+            # only what this test started, through the handles it opened
+            for handle in handles.values():
+                if not win32.has_exited(handle):
+                    win32.terminate_process(handle)
+                win32.close(handle)
+            if process.poll() is None:
+                process.kill()

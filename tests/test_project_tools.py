@@ -130,3 +130,22 @@ def test_new_fields_of_the_wrong_type_are_refused(tmp_path, field, value):
     (entry if field == "errors" else command)[field] = value
     with pytest.raises(ValueError):
         Store(tmp_path).save({**empty_data(), "projects": [entry]})
+
+
+def test_repository_file_keeps_terminals_and_descriptions(tmp_path):
+    commands = [{"name": "A", "command": "dir", "description": " lists "},
+                {"name": "T", "terminal": True, "shell": "CMD", "sub": "web", "description": "free shell",
+                 "command": "calc", "port": 80, "startWithProject": True},
+                {"name": "hidden", "command": "dir", "description": "a \u202e b"}]
+    requests = [{"name": "R", "method": "GET", "url": "{{base}}/", "description": "health"}]
+    (tmp_path / "bottega.json").write_text(json.dumps({"commands": commands, "requests": requests}), encoding="utf-8")
+
+    result = project.read_repo(str(tmp_path))
+
+    assert result["commands"] == [
+        {"name": "A", "cmd": "dir", "shell": "PowerShell", "sub": "", "port": None, "boot": False, "desc": "lists"},
+        {"name": "T", "cmd": "", "shell": "CMD", "sub": "web", "port": None, "boot": False, "desc": "free shell",
+         "terminal": True},
+        {"name": "hidden", "cmd": "dir", "shell": "PowerShell", "sub": "", "port": None, "boot": False},
+    ]
+    assert result["requests"][0]["desc"] == "health"

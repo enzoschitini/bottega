@@ -8,7 +8,7 @@ const apiReady = new Promise(resolve => {
     bridgeObjects = objects;
     const call = (object, name) => (...args) => new Promise(done => objects[object][name](...args, done));
     const parsed = (object, name) => (...args) => call(object, name)(...args).then(text => text ? JSON.parse(text) : null);
-    const { terminal, store, http, project, windowApi } = objects;
+    const { terminal, store, http, project, windowApi, system } = objects;
     Object.assign(api, {
       terminal: {
         start: call("terminal", "start"), /* (sid, shell, cwd, command, cols, rows) -> "" | error code */
@@ -43,6 +43,10 @@ const apiReady = new Promise(resolve => {
         readRepo: parsed("project", "readRepo"), /* (path) -> {commands, requests} | null */
         writeRepo: call("project", "writeRepo"), /* (path, text) -> "" | error code */
       },
+      system: {
+        stats: parsed("system", "stats"), /* -> {cpu, mem, gpu}: 0 to 100, or null if unknown */
+        keepAwake: call("system", "keepAwake"), /* (on) -> whether the screen is being kept on */
+      },
       windowApi: {
         ...Object.fromEntries(["minimize", "close", "toggleMaximize", "startDrag", "startResize", "quit", "flushed"]
           .map(name => [name, call("windowApi", name)])),
@@ -56,7 +60,7 @@ const apiReady = new Promise(resolve => {
   if (!window.qt) return connect(createMockBridge());
   if (!window.QWebChannel) return bridgeFailed();
   new QWebChannel(qt.webChannelTransport, channel => {
-    const missing = ["terminal", "store", "http", "project", "windowApi"].some(name => !channel.objects[name]);
+    const missing = ["terminal", "store", "http", "project", "windowApi", "system"].some(name => !channel.objects[name]);
     if (missing) return bridgeFailed();
     connect(channel.objects);
   });

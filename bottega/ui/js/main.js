@@ -16,9 +16,9 @@ function results() {
   const matches = (item, project, text) => `${item.name} ${text} ${project.name}`.toLowerCase().includes(q);
   const pick = id => () => { $("searchDialog").close(); openItem(id); };
   $("results").replaceChildren(
-    ...allCommands().filter(({ item, project }) => matches(item, project, item.cmd)).map(({ item, project }) => row("", pick(item.id),
+    ...allCommands().filter(({ item, project }) => matches(item, project, `${item.cmd} ${item.desc || ""}`)).map(({ item, project }) => row("", pick(item.id),
       dot(item.id), el("span", { className: "label", textContent: item.name }), el("code", { textContent: project.name }))),
-    ...allRequests().filter(({ item, project }) => matches(item, project, item.url)).map(({ item, project }) => row("", pick(item.id),
+    ...allRequests().filter(({ item, project }) => matches(item, project, `${item.url} ${item.desc || ""}`)).map(({ item, project }) => row("", pick(item.id),
       el("span", { className: "method " + item.method, textContent: item.method }), el("span", { className: "label", textContent: item.name }), el("code", { textContent: project.name }))));
   if (!$("results").children.length) $("results").append(el("p", { textContent: t("noResults") }));
 }
@@ -66,12 +66,13 @@ window.addEventListener("keydown", e => {
   if (!e.ctrlKey || e.altKey || e.metaKey) return;
   const key = e.key.toLowerCase(), tab = currentTab(), dialog = document.querySelector("dialog[open]");
   const tabKey = TAB_KEYS[key];
-  const run = tabKey ? () => { if (!e.repeat && !dialog) tabKey(); }
+  /* behind the settings screen, as behind a dialog, no tab is opened, closed or run */
+  const run = tabKey ? () => { if (!e.repeat && !dialog && !settingsOpen()) tabKey(); }
     : dialog ? null
     : key === "k" ? actions.search
     : key === "b" ? actions.side
     : key === "," ? actions.settings
-    : key === "enter" && tab?.kind === "request" ? () => views.request.submit?.(tab, tab.element)
+    : key === "enter" && tab?.kind === "request" && !settingsOpen() ? () => views.request.submit?.(tab, tab.element)
     : null;
   if (!run) return;
   e.preventDefault(); /* even with a dialog open, the page must never reload or close */
@@ -81,7 +82,7 @@ window.addEventListener("keydown", e => {
 /* Ctrl+C outside the terminal and the text fields, with nothing selected, stops the command */
 document.addEventListener("keydown", e => {
   if (!e.ctrlKey || e.altKey || e.key.toLowerCase() !== "c" || String(getSelection())) return;
-  if (!e.target.closest("input, textarea, dialog, .tab-view")) stopTab();
+  if (!settingsOpen() && !e.target.closest("input, textarea, dialog, .tab-view")) stopTab();
 });
 
 /* window without the Windows frame: drag by the top bar, resize by the edges */

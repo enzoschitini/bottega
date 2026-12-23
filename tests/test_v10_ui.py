@@ -264,7 +264,7 @@ def test_home_shows_processes_and_metrics(seeded):
 
 
 def test_tabs_group_by_project_and_close_all(seeded):
-    seeded("openItem('a'); openItem('r'); newSession(); actions.groupTabs()")
+    seeded("openItem('a'); openItem('r'); go(null); newSession(); openItem('r'); actions.groupTabs()")
     assert seeded("[...$('tabs').querySelectorAll('.group-chip')].map(n => n.firstChild.textContent)") == [
         "Shop", "Terminals"]
     seeded("$('tabs').querySelector('.group-chip').click()")

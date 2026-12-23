@@ -1,5 +1,6 @@
-/* Side bar: one list per project (folders, commands and requests in the order the user wants),
-   the open terminals, and the dialogs of items and projects. */
+/* Side bar: the totals, one list per project (folders, commands, requests and saved terminals in
+   the order the user wants, then its open terminals), the generic terminals, and the dialogs of
+   items and projects. */
 addText({
   importStops: ["Importing may stop the commands that are running.",
     "L'importazione può fermare i comandi in esecuzione.", "A importação pode encerrar os comandos que estão rodando."],
@@ -14,6 +15,11 @@ addText({
   boot: ["Starts with the project", "Parte con il progetto", "Sobe junto com o projeto"],
   subPort: ["Port {n}", "Porta {n}", "Porta {n}"],
   saveItem: ["Save", "Salva", "Salvar"],
+  editTerminal: ["Edit terminal", "Modifica terminale", "Editar terminal"],
+  askTerminal: ["Delete this terminal? This cannot be undone.", "Eliminare questo terminale? Non si può annullare.", "Excluir este terminal? Não dá para desfazer."],
+  oneProject: ["1 project", "1 progetto", "1 projeto"], manyProjects: ["{n} projects", "{n} progetti", "{n} projetos"],
+  oneItem: ["1 item", "1 elemento", "1 item"], manyItems: ["{n} items", "{n} elementi", "{n} itens"],
+  collapseAll: ["Collapse all", "Comprimi tutto", "Recolher tudo"],
 });
 let drag = null, renaming = null, editingCommand = null, editingProject = null, terminalsOpen = true;
 
@@ -87,25 +93,33 @@ function duplicate(project, item) {
   save();
 }
 function itemRow(project, item) {
-  const isCommand = project.commands.includes(item), tab = tabOf(item.id), status = tab?.state;
-  const sub = !isCommand ? "" : status === "run" ? (item.port ? t("subPort", { n: item.port }) : t("stRun")) : status === "fail" ? t("stFail") : "";
-  const lead = isCommand ? dot(item.id) : el("span", { className: "method " + item.method, textContent: item.method === "DELETE" ? "DEL" : item.method });
-  const node = row(["item", isCommand ? "cmd" : "request", folderOf(project, item) ? "inside" : "", item.id === active ? "on" : "", isCommand && status ? status : ""].filter(Boolean).join(" "),
+  const isTerminal = !!item.terminal, isCommand = project.commands.includes(item) && !isTerminal;
+  const tab = tabOf(item.id), status = tab?.state;
+  const state = status === "fail" ? t("stFail") : !isCommand || status !== "run" ? "" : item.port ? t("subPort", { n: item.port }) : t("stRun");
+  const sub = state ? el("small", { textContent: state }) : item.desc ? el("small", { className: "desc", textContent: item.desc }) : null;
+  const lead = isCommand ? dot(item.id)
+    : isTerminal ? el("span", { className: "terminal-icon", innerHTML: icon("terminal") })
+    : el("span", { className: "method " + item.method, textContent: item.method === "DELETE" ? "DEL" : item.method });
+  const hint = [item.desc, isCommand ? item.cmd : item.url].filter(Boolean).join("\n") || item.name;
+  const node = row(["item", isCommand ? "cmd" : isTerminal ? "terminal" : "request", folderOf(project, item) ? "inside" : "", item.id === active ? "on" : "", (isCommand || isTerminal) && status ? status : ""].filter(Boolean).join(" "),
     () => openItem(item.id),
     el("span", { className: "lead" }, lead),
-    el("span", { className: "label", title: isCommand ? item.cmd : item.url }, el("span", { textContent: item.name }), ...(sub ? [el("small", { textContent: sub })] : [])));
+    el("span", { className: "label", title: hint }, el("span", { textContent: item.name }), ...(sub ? [sub] : [])));
   const up = isCommand && status === "run";
-  const stopButton = iconButton("stop", t("halt") + ": " + item.name, () => stopTab(item.id));
-  stopButton.disabled = !up;
-  node.append(up ? iconButton("again", t("restart") + ": " + item.name, () => restartCommand(item.id), "go")
-    : iconButton("play", t("run") + ": " + item.name, () => {
-      if (isCommand) return runCommand(item.id);
-      openItem(item.id);
-      restartCommand(item.id);
-    }, "go"), stopButton);
+  if (isTerminal) node.append(iconButton("terminal", t("goTerminal") + ": " + item.name, () => runCommand(item.id), "go"));
+  else {
+    const stopButton = iconButton("stop", t("halt") + ": " + item.name, () => stopTab(item.id));
+    stopButton.disabled = !up;
+    node.append(up ? iconButton("again", t("restart") + ": " + item.name, () => restartCommand(item.id), "go")
+      : iconButton("play", t("run") + ": " + item.name, () => {
+        if (isCommand) return runCommand(item.id);
+        openItem(item.id);
+        restartCommand(item.id);
+      }, "go"), stopButton);
+  }
   withMenu(node, () => [
     [t("menuEdit"), () => editCommand(item.id)],
-    isCommand && [t(item.fav ? "menuUnfav" : "menuFav"), () => { item.fav = !item.fav; save(); }],
+    (isCommand || isTerminal) && [t(item.fav ? "menuUnfav" : "menuFav"), () => { item.fav = !item.fav; save(); }],
     [t("menuCopy"), () => duplicate(project, item)],
     [t("menuDelete"), () => { if (confirm(t("askItem", { x: item.name }))) { removeItem(project, item); save(); } }, true],
   ]);
@@ -173,8 +187,9 @@ function groupHead(className, name, count, onclick, open) {
 function projectBlock(project) {
   ensurePos(project);
   const projects = state.data.projects;
-  const up = project.commands.filter(c => tabOf(c.id)?.state === "run").length;
-  const head = groupHead("", project.name, `${up}/${project.commands.length}`, () => { project.open = !project.open; save(); }, project.open);
+  const commands = project.commands.filter(c => !c.terminal);
+  const up = commands.filter(c => tabOf(c.id)?.state === "run").length;
+  const head = groupHead("", project.name, `${up}/${commands.length}`, () => { project.open = !project.open; save(); }, project.open);
   head.append(
     iconButton("plus", t("newItem") + ": " + project.name, () => editCommand(null, project.id)),
     up ? iconButton("stop", t("stopAll") + ": " + project.name, () => stopProject(project))
@@ -198,21 +213,44 @@ function projectBlock(project) {
   const items = [...project.commands, ...project.requests];
   const body = !project.open ? [] : siblings(project, null).flatMap(entry => !isFolder(project, entry) ? [itemRow(project, entry)]
     : [folderRow(project, entry), ...(entry.open ? items.filter(i => i.folder === entry.id).sort((a, b) => a.pos - b.pos).map(i => itemRow(project, i)) : [])]);
-  return el("div", { className: "block" }, head, ...body);
+  const sessions = project.open ? tabs.filter(tab => tab.kind === "session" && tab.project === project.id) : [];
+  return el("div", { className: "block" }, head, ...body, ...sessions.map(sessionRow));
+}
+function sessionRow(tab) {
+  return row("item session" + (tab.id === active ? " on" : ""), () => { go(tab.id); call(tab, "focus"); },
+    el("span", { className: "lead" }, el("span", { className: "dot" })),
+    el("span", { className: "label" }, el("span", { textContent: t("session", { n: tab.n }) }), el("small", { textContent: tab.shell })));
 }
 function terminalBlock() {
-  const sessions = tabs.filter(tab => tab.kind === "session");
+  const sessions = tabs.filter(tab => tab.kind === "session" && !projectOf(tab));
   if (!sessions.length) return [];
   return [el("div", { className: "block" },
     groupHead("plain", t("terminals"), sessions.length, () => { terminalsOpen = !terminalsOpen; render(); }, terminalsOpen),
-    ...(terminalsOpen ? sessions.map(tab => row("item" + (tab.id === active ? " on" : ""), () => { go(tab.id); call(tab, "focus"); },
-      el("span", { className: "lead" }, el("span", { className: "dot" })),
-      el("span", { className: "label" }, el("span", { textContent: t("session", { n: tab.n }) }), el("small", { textContent: tab.shell })))) : []))];
+    ...(terminalsOpen ? sessions.map(sessionRow) : []))];
+}
+/* totals of the projects, and a way to tidy up when much is open */
+function renderSideHead() {
+  const projects = state.data.projects;
+  const items = projects.reduce((sum, project) => sum + project.commands.length + project.requests.length, 0);
+  const count = (n, one, many) => n === 1 ? t(one) : t(many, { n });
+  $("sideHead").hidden = !projects.length;
+  $("sideHead").replaceChildren(
+    el("span", { textContent: `${count(projects.length, "oneProject", "manyProjects")} · ${count(items, "oneItem", "manyItems")}` }),
+    iconButton("collapse", t("collapseAll"), collapseAll));
+}
+function collapseAll() {
+  for (const project of state.data.projects) {
+    project.open = false;
+    project.folders.forEach(folder => folder.open = false);
+  }
+  terminalsOpen = false;
+  save();
 }
 function renderSidebar() {
   /* never redraw in the middle of a drag or while a name is being typed */
   const typing = renaming && document.activeElement?.closest("#tree") && document.activeElement.tagName === "INPUT";
   if (drag || typing) return;
+  renderSideHead();
   const top = $("tree").scrollTop;
   $("tree").replaceChildren(...state.data.projects.map(projectBlock), ...terminalBlock());
   $("tree").scrollTop = top;
@@ -221,23 +259,24 @@ function renderSidebar() {
 }
 
 /* --- dialogs --------------------------------------------------------------------------------- */
-const COMMAND_FIELDS = ["cmd", "sub", "port", "shell", "fav", "boot"];
-const REQUEST_FIELDS = ["method", "url"];
+/* the fields that only some kinds have; a disabled one is not required either */
+const KIND_FIELDS = {
+  command: ["cmd", "sub", "port", "shell", "fav", "boot"],
+  request: ["method", "url"],
+  terminal: ["sub", "shell", "fav"],
+};
 function showKind(kind) {
-  const form = $("cmdForm"), request = kind === "request";
-  for (const [names, hidden] of [[COMMAND_FIELDS, request], [REQUEST_FIELDS, !request]]) {
-    for (const name of names) {
-      const field = form.elements[name];
-      field.disabled = hidden;
-      field.closest("label").hidden = hidden;
-    }
+  for (const name of new Set(Object.values(KIND_FIELDS).flat())) {
+    const field = $("cmdForm").elements[name], hidden = !KIND_FIELDS[kind].includes(name);
+    field.disabled = hidden;
+    field.closest("label").hidden = hidden;
   }
 }
-/* opens the form of a new item, or of the command or request with this id */
+/* opens the form of a new item, or of the item with this id */
 function editCommand(id, projectId) {
   if (!state.data.projects.length) return editProject();
   const form = $("cmdForm"), found = id ? findItem(id) : null;
-  const kind = found?.kind || "command", item = found?.item;
+  const kind = tabKind(found) || "command", item = found?.item;
   editingCommand = id;
   form.reset();
   form.elements.project.replaceChildren(...state.data.projects.map(p => el("option", { value: p.id, textContent: p.name })));
@@ -247,8 +286,11 @@ function editCommand(id, projectId) {
   form.elements.shell.value = item?.shell || state.data.settings.shell;
   form.elements.method.value = item?.method || "GET";
   form.elements.url.value = item?.url ?? "{{base}}/";
-  if (item) form.elements.name.value = item.name;
-  if (kind === "command" && item) {
+  if (item) {
+    form.elements.name.value = item.name;
+    form.elements.desc.value = item.desc || "";
+  }
+  if (kind !== "request" && item) {
     form.elements.cmd.value = item.cmd;
     form.elements.fav.checked = item.fav;
     form.elements.boot.checked = !!item.boot;
@@ -256,8 +298,8 @@ function editCommand(id, projectId) {
     form.elements.port.value = item.port || "";
   }
   form.elements.project.value = found?.project.id || projectId || state.data.projects[0].id;
-  $("cmdTitle").textContent = t(!id ? "newItem" : kind === "request" ? "editRequest" : "editCommand");
-  $("delBtn").hidden = !id || kind !== "command";
+  $("cmdTitle").textContent = t(!id ? "newItem" : { command: "editCommand", request: "editRequest", terminal: "editTerminal" }[kind]);
+  $("delBtn").hidden = !id || kind === "request"; /* a request is deleted from its own tab */
   showKind(kind);
   $("cmdDialog").showModal();
 }
@@ -269,12 +311,16 @@ $("cmdForm").onsubmit = e => {
   const fields = e.target.elements;
   const kind = fields.kind.value || "command";
   const list = kind === "request" ? "requests" : "commands";
+  const name = fields.name.value.trim(), desc = fields.desc.value.trim();
+  const folderText = () => fields.sub.value.trim().replace(/^[\\/]+|[\\/]+$/g, "").replaceAll("/", "\\");
   const data = kind === "request"
-    ? { name: fields.name.value.trim(), method: fields.method.value, url: fields.url.value.trim() }
+    ? { name, method: fields.method.value, url: fields.url.value.trim() }
     : {
-      name: fields.name.value.trim(), cmd: fields.cmd.value.trim(), shell: fields.shell.value, fav: fields.fav.checked, boot: fields.boot.checked,
-      sub: fields.sub.value.trim().replace(/^[\\/]+|[\\/]+$/g, "").replaceAll("/", "\\"), port: Number(fields.port.value) || null,
+      name, shell: fields.shell.value, fav: fields.fav.checked, sub: folderText(),
+      ...(kind === "terminal" ? { cmd: "", boot: false, port: null, terminal: true }
+        : { cmd: fields.cmd.value.trim(), boot: fields.boot.checked, port: Number(fields.port.value) || null }),
     };
+  if (desc) data.desc = desc;
   const target = state.data.projects.find(p => p.id === fields.project.value);
   target.open = true;
   if (editingCommand) {
@@ -282,6 +328,7 @@ $("cmdForm").onsubmit = e => {
     const tab = tabOf(item.id);
     if (kind === "request" && tab && (item.method !== data.method || item.url !== data.url)) cancelWait(tab);
     Object.assign(item, data);
+    if (!desc) delete item.desc;
     delete tab?.draft;
     if (project !== target) {
       item.folder = null;
@@ -358,8 +405,8 @@ Object.assign(actions, {
     save(); /* render() closes the tabs of the removed items */
   },
   delete: () => {
-    if (!confirm(t("confirmCommand"))) return;
     const { item, project } = findItem(editingCommand);
+    if (!confirm(t(item.terminal ? "askTerminal" : "confirmCommand"))) return;
     removeItem(project, item);
     $("cmdDialog").close();
     save();

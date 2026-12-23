@@ -1,0 +1,11 @@
+/* Status bar: the left text takes the room that is left; the meters do not make the bar taller. */
+.status { justify-content: flex-end; align-items: center; }
+#statusL { margin-right: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#statusR { white-space: nowrap; }
+.meters { display: flex; align-items: center; gap: 12px; flex: none; }
+.meter { display: inline-flex; align-items: center; gap: 4px; }
+.meter svg, #awakeBtn svg { width: 14px; height: 14px; }
+.meter .value { min-width: 4ch; font-variant-numeric: tabular-nums; }
+#awakeBtn { display: inline-grid; place-items: center; width: 24px; height: 17px; border-radius: 5px; color: var(--muted); }
+#awakeBtn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+#awakeBtn[aria-pressed="true"] { background: var(--accent); color: #fff; }

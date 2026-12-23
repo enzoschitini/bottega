@@ -2,6 +2,7 @@ import pytest
 from PySide6.QtCore import QRect, QSettings, Qt
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
 
+from bottega.bridges.window import WindowBridge
 from bottega.window import MIN_HEIGHT, MIN_WIDTH, WindowController
 from helpers import wait_until
 
@@ -221,6 +222,7 @@ def test_without_a_system_tray_the_window_is_only_minimized(window, monkeypatch)
 
 def test_a_cancelled_shutdown_leaves_quit_and_close_working(window, sessions, quits, qtbot):
     view, controller = window
+    controller.apply_settings({"onClose": "tray"})
     controller._session_ending()
     view.close()  # Windows closing the windows: must not be refused
     assert not view.isVisible() and sessions.killed is False and quits == []
@@ -276,3 +278,76 @@ def test_quit_waits_for_the_page_but_not_for_ever(window, sessions, quits, answe
     assert wait_until(lambda: quits, 3)
     wait_until(lambda: False, 1.2)  # the timeout that is left over does nothing
     assert quits == [True] and sessions.killed and not view.isVisible()
+
+
+def test_the_red_button_quits_unless_told_otherwise(window, quits):
+    _, controller = window
+    assert controller.on_close == "quit"
+    controller.close()
+    assert quits == [True]
+
+
+def test_disposing_closes_nothing_and_quits_nothing(window, sessions, quits):
+    view, controller = window
+    controller.dispose()
+    view.close()
+    assert not view.isVisible() and quits == [] and not controller.tray.isVisible()
+
+
+# --- rounded corners -----------------------------------------------------------------------
+
+
+def test_the_window_can_be_seen_through(window):
+    view, _ = window
+    assert view.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+
+
+@pytest.fixture
+def states(window):
+    told = []
+    window[1].on_maximized = told.append
+    return told
+
+
+def test_the_page_is_told_when_the_window_is_maximized_and_restored(window, states):
+    view, controller = window
+    view.setGeometry(5, 40, 790, 500)
+    states.clear()
+    controller.toggle_maximize()
+    assert states == [True]
+    controller.toggle_maximize()
+    assert states == [True, False]
+    view.showMaximized()  # Win+Up
+    assert wait_until(lambda: states[-1] is True, 2)
+    view.showNormal()
+    assert wait_until(lambda: states[-1] is False, 2)
+
+
+def test_applying_the_settings_tells_the_state_again(window, states):
+    view, controller = window
+    controller.toggle_maximize()
+    states.clear()
+    WindowBridge(controller).applySettings("{}")
+    assert states == [True]
+
+
+def test_a_restored_maximized_window_is_told_to_the_page(make):
+    view, controller = make()
+    view.setGeometry(5, 40, 790, 500)
+    controller.toggle_maximize()
+    controller.minimize()
+    other, again = make(show=False)
+    told = []
+    again.on_maximized = told.append
+    other.show()
+    assert wait_until(lambda: told and told[-1] is True, 2)
+
+
+def test_the_page_has_a_transparent_background_and_hears_of_maximizing(page, js):
+    assert page.page().backgroundColor().alpha() == 0
+    js("window.told = []; window.setMaximized = on => window.told.push(on); 0")
+    controller = page.bridges["windowApi"].controller
+    controller.toggle_maximize()
+    assert wait_until(lambda: js("window.told.at(-1)") is True, 5)
+    controller.toggle_maximize()
+    assert wait_until(lambda: js("window.told.at(-1)") is False, 5)

@@ -121,6 +121,7 @@ def locked_down_view() -> QWebEngineView:
     # Needed to copy from the terminal and the cURL panel.
     settings.setAttribute(attribute.JavascriptCanAccessClipboard, True)
     view.setPage(page)
+    page.setBackgroundColor(Qt.GlobalColor.transparent)  # the page draws its rounded window
     # PySide drops the Python methods of an object nothing refers to: the interceptor was never
     # called while it was only the child of its profile.
     view.web_parts = (interceptor, handler)

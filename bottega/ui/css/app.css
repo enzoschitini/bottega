@@ -17,6 +17,7 @@
   --term-ok: #5ee07f;
   --term-err: #ff7b72;
   --term-info: #6cb6ff;
+  --radius: 12px; /* replaced by the setting */
   --ui: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 }
@@ -42,14 +43,18 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
-body { background: var(--chrome); color: var(--text); font: 13.5px/1.4 var(--ui); }
+/* the window is translucent: only #app paints, so that its corners can be round */
+html, body { background: transparent; }
+body { color: var(--text); font: 13.5px/1.4 var(--ui); }
+:root.maximized { --radius: 0px !important; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; }
 button:disabled { opacity: .35; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 [hidden] { display: none !important; }
 
-#app { display: flex; flex-direction: column; height: 100%; background: var(--chrome); }
+#app { position: relative; display: flex; flex-direction: column; height: 100%; background: var(--chrome); border-radius: var(--radius); overflow: hidden; }
+#bridgeError, dialog::backdrop { border-radius: var(--radius); }
 
 /* barra de título */
 .toolbar { display: grid; grid-template-columns: 1fr minmax(240px, 640px) 1fr; gap: 16px; align-items: center; padding: 10px 14px 6px; }
@@ -57,6 +62,14 @@ button:disabled { opacity: .35; }
 .group.end { justify-content: flex-end; }
 .lights { display: flex; gap: 8px; margin-right: 8px; }
 .lights button { width: 13px; height: 13px; border-radius: 50%; }
+/* Windows style: flush with the top right corner of the window */
+.winbtns { display: none; align-self: flex-start; margin: -10px -14px 0 0; }
+.winbtns button { width: 46px; height: 32px; display: grid; place-items: center; }
+.winbtns svg { width: 10px; height: 10px; stroke-width: 1; stroke-linecap: square; stroke-linejoin: miter; }
+.winbtns button:hover { background: var(--pill-on); }
+.winbtns .shut:hover { background: #c42b1c; color: #fff; }
+:root[data-controls="windows"] .lights { display: none; }
+:root[data-controls="windows"] .winbtns { display: flex; }
 .capsule { display: flex; background: var(--pill); border: 1px solid var(--line); border-radius: 99px; padding: 1px 4px; }
 .icon { height: 28px; min-width: 32px; border-radius: 99px; display: inline-grid; place-items: center; }
 .icon:hover:not(:disabled) { background: var(--pill-on); }

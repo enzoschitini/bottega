@@ -17,6 +17,12 @@ _SETTINGS = {
     "shell": ("PowerShell", "CMD", "Git Bash"),
     "size": ("12", "13", "15", "17"),
     "onClose": ("tray", "quit"),
+    "controls": ("mac", "windows"),
+    "radius": ("0", "8", "12", "18", "24"),
+    "cpu": ("on", "off"),
+    "mem": ("on", "off"),
+    "gpu": ("on", "off"),
+    "awake": ("on", "off"),
 }
 
 _PROJECT = {"id": str, "name": str, "path": str, "base": str}
@@ -28,7 +34,8 @@ _ITEMS = {
 
 
 def empty_data() -> dict:
-    settings = {"lang": "en", "theme": "dark", "shell": "PowerShell", "size": "13", "onClose": "tray"}
+    settings = {"lang": "en", "theme": "dark", "shell": "PowerShell", "size": "13", "onClose": "quit",
+                "controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on"}
     return {"version": VERSION, "settings": settings, "projects": []}
 
 
@@ -72,6 +79,10 @@ def _validate(data) -> dict:
     data = copy.deepcopy(data)
 
     defaults = empty_data()["settings"]
+    # Data from before these settings kept "tray" without it having been chosen: the close button
+    # now quits, and going to the tray is picked again on the settings screen.
+    if "controls" not in data["settings"]:
+        data["settings"]["onClose"] = defaults["onClose"]
     for name, allowed in _SETTINGS.items():
         if data["settings"].get(name) not in allowed:
             data["settings"][name] = defaults[name]
@@ -99,6 +110,8 @@ def _validate(data) -> dict:
             for item in project[section]:
                 _require(isinstance(item.get("pos"), int | float | None))
                 _require(isinstance(item.get("boot"), bool | None))
+                _require(isinstance(item.get("terminal"), bool | None))
+                _require(isinstance(item.get("desc"), str | None))
                 _require(isinstance(item.get("folder"), str | None))
                 _require(isinstance(item.get("sub"), str | None))
                 _require(isinstance(item.get("port"), int | float | None))

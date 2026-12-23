@@ -14,7 +14,7 @@ Os comandos de cada projeto costumam ficar decorados, digitados de novo ou anota
 
 ## Baixar
 
-[**Baixar o instalador para Windows**](https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&export=download&confirm=t) (Windows 10 ou 11, 64 bits)
+[**Baixar o instalador para Windows**](https://drive.usercontent.google.com/download?id=17lreKrlvajsrTAGfEcfsx4nDV9xVscpQ&export=download&confirm=t) (Windows 10 ou 11, 64 bits)
 
 1. Abra o `Bottega-Setup.exe` com dois cliques e clique em **OK**. Não precisa ser administrador.
 2. O Bottega abre e passa a aparecer na busca do Windows.
@@ -69,11 +69,13 @@ Tecnologias: Python, PySide6 com QtWebEngine, interface em HTML e JavaScript sem
 
 É preciso ter Windows, [uv](https://docs.astral.sh/uv/) e Python 3.15 ou mais novo já instalado (o projeto está configurado para não baixar o Python).
 
-Executar a partir do código:
+Os três comandos do dia a dia:
 
-```powershell
-uv run python -m bottega
-```
+| Comando | O que faz |
+|---|---|
+| `scripts\dev.bat` | Abre o app direto do código, sem gerar executável. Usa a pasta `data` do projeto, separada da do app instalado |
+| `scripts\clean.bat` | Apaga os executáveis gerados dentro do projeto. Os dados salvos são mantidos |
+| `scripts\build.bat` | Gera `dist\Bottega-Setup.exe` e `dist\Bottega.zip` |
 
 Rodar os testes:
 
@@ -81,17 +83,7 @@ Rodar os testes:
 uv run pytest
 ```
 
-Gerar a versão portátil em `dist\`:
-
-```powershell
-powershell -File scripts\build.ps1
-```
-
-Gerar o instalador e o zip numa pasta à sua escolha:
-
-```powershell
-scripts\make-zip.bat
-```
+Para gerar o instalador e o zip em outra pasta, use `scripts\make-zip.bat`.
 
 ### Estrutura
 
