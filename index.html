@@ -269,6 +269,8 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
 @media (max-width: 520px) { .missions { grid-template-columns: 1fr; } }
 
 /* feature screens that mirror the app */
+.tree-shot .counts { padding: 0 8px 8px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.tree-shot small:not(.live):not(.bad) { color: var(--muted); }
 .tree-shot .proj { display: flex; align-items: center; gap: 10px; padding: 8px 8px 4px; font-size: 13px; }
 .tree-shot .proj i { flex: 1; height: 1px; background: var(--line); }
 .tree-shot .play { color: var(--term-ok); font-size: 11px; }
@@ -510,11 +512,13 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
         <div class="shot" aria-hidden="true">
           <div class="shot-head"><span class="lights"><i></i><i></i><i></i></span><span data-t="commands"></span></div>
           <div class="shot-body tree-shot stagger">
+            <div class="counts" data-t="shotCounts"></div>
             <div class="proj"><b>online-store</b><i></i><span class="play">▶</span></div>
             <div class="node"><span class="chev">▾</span><svg width="14" height="14" viewBox="0 0 16 16"><path d="M1.5 4.5A1.5 1.5 0 0 1 3 3h3l1.5 1.5H13A1.5 1.5 0 0 1 14.5 6v5.5A1.5 1.5 0 0 1 13 13H3a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>backend</span></div>
             <div class="node in sel"><span class="dot run"></span><span class="label">Start the API<small class="live" data-t="shotPort"></small></span><span class="square"></span></div>
             <div class="node in"><span class="dot fail"></span><span class="label">Run the tests<small class="bad" data-t="stFail"></small></span></div>
             <div class="node"><span class="ok verb">GET</span><span class="label">List users</span></div>
+            <div class="node"><span class="info verb">&gt;_</span><span class="label">Backend shell<small data-t="shotShell"></small></span></div>
             <div class="proj"><b>company-blog</b><i></i><span class="play">▶</span></div>
             <div class="node"><span class="dot"></span><span class="label">Serve the site</span></div>
           </div>
@@ -582,6 +586,9 @@ footer::before { content: ""; position: absolute; top: 0; inset-inline: 0; heigh
         <div><svg viewBox="0 0 16 16"><path d="M8 2v7M5 6l3 3 3-3M2 10.5V13h12v-2.5"/></svg><h3 data-t="x7Title"></h3><p data-t="x7Text"></p></div>
         <div><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.500"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg><h3 data-t="x8Title"></h3><p data-t="x8Text"></p></div>
         <div><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.500"/><path d="M8 2.500v11a5.500 5.500 0 0 0 0-11z" fill="currentColor"/></svg><h3 data-t="x9Title"></h3><p data-t="x9Text"></p></div>
+        <div><svg viewBox="0 0 16 16"><path d="M3 4l4 4-4 4M8.500 12h4.500"/></svg><h3 data-t="x10Title"></h3><p data-t="x10Text"></p></div>
+        <div><svg viewBox="0 0 16 16"><path d="M3 6.500h8V10a3.500 3.500 0 0 1-3.500 3.500h-1A3.500 3.500 0 0 1 3 10zM11 7.500h1a1.750 1.750 0 0 1 0 3.500h-1.200M5.500 2v2M8.500 2v2"/></svg><h3 data-t="x11Title"></h3><p data-t="x11Text"></p></div>
+        <div><svg viewBox="0 0 16 16"><path d="M2 4.500h7M12 4.500h2M2 11.500h2M7 11.500h7"/><circle cx="10.500" cy="4.500" r="1.700"/><circle cx="5.500" cy="11.500" r="1.700"/></svg><h3 data-t="x12Title"></h3><p data-t="x12Text"></p></div>
       </div>
     </div>
   </section>
@@ -2613,6 +2620,369 @@ render();
 .tabs .v9-set.closed .v8-group.has-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--hue) 45%, transparent); }
 </style>
 <style>
+/* V11: rounder window, window button styles, side bar totals, status bar, settings screen, tab scroll */
+:root { --radius: 12px; }
+html, body { background: transparent; }
+#app { border-radius: var(--radius); overflow: hidden; }
+.winbtns { display: none; align-self: flex-start; margin: -10px -14px 0 0; }
+.winbtns button { width: 46px; height: 32px; display: grid; place-items: center; }
+.winbtns svg { width: 10px; height: 10px; stroke-width: 1; stroke-linecap: square; stroke-linejoin: miter; }
+.winbtns button:hover { background: var(--pill-on); }
+.winbtns .shut:hover { background: #c42b1c; color: #fff; }
+:root[data-controls="windows"] .lights { display: none; }
+:root[data-controls="windows"] .winbtns { display: flex; }
+.side-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.side-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-head button { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; }
+.side-head button:hover { background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
+.side-head svg { width: 14px; height: 14px; }
+.tree .terminal-icon { display: grid; color: var(--muted); }
+.tree small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree .label { min-width: 0; }
+.status { justify-content: flex-end; align-items: center; }
+#statusL { margin-right: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#statusR { white-space: nowrap; }
+.meters { display: flex; align-items: center; gap: 12px; flex: none; }
+.meter { display: inline-flex; align-items: center; gap: 4px; }
+.meter svg, #awakeBtn svg { width: 14px; height: 14px; }
+.meter .value { min-width: 4ch; font-variant-numeric: tabular-nums; }
+#awakeBtn { display: inline-grid; place-items: center; width: 24px; height: 17px; border-radius: 5px; color: var(--muted); }
+#awakeBtn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+#awakeBtn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+section.view { position: relative; }
+#setDialog { position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: var(--chrome); color: var(--text); }
+#setForm { max-width: 680px; margin: 0 auto; padding: 0 24px 32px; }
+.set-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 0 12px; background: var(--chrome); }
+.set-head h2 { font-size: 20px; }
+#setForm h3 { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.card-list { background: var(--side); border: 1px solid var(--line); border-radius: 12px; }
+.option { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; padding: 12px 16px; }
+.option + .option { border-top: 1px solid var(--line); }
+.option .text { flex: 1; min-width: 200px; }
+.option b { display: block; font-weight: 600; }
+.option small { display: block; color: var(--muted); font-size: 12.5px; }
+#setForm select { min-width: 210px; max-width: 100%; padding: 6px 10px; background: var(--chrome); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+#setForm input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 36px; height: 20px; border-radius: 99px; background: var(--pill-on); border: 1px solid var(--line); }
+#setForm input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+#setForm input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+#setForm input[type="checkbox"]:checked::after { left: 18px; background: #fff; }
+.tabs { min-width: 0; }
+.tabs > * { flex-shrink: 0; }
+.tabs .strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px; margin: -1px; }
+.strip::-webkit-scrollbar { display: none; }
+.tabs .strip .tab { flex: 1 0 130px; }
+.tabs .strip .v9-set { flex: var(--n) 0 auto; }
+.tabs .strip .v9-set.closed { flex: none; }
+.tabs .v9-closeall { margin-left: 0; }
+@media (max-width: 600px) { .winbtns { display: none !important; } .tabs .strip .tab { flex: 0 0 132px; } }
+</style>
+<script>
+/* V11: what the application has today. As everything here, simulated: nothing runs or is measured. */
+Object.assign(TEXT, {
+  session: ["Session {n}", "Sessione {n}", "Sessão {n}"],
+  newSession: ["New terminal (Ctrl+T)", "Nuovo terminale (Ctrl+T)", "Novo terminal (Ctrl+T)"],
+  maximize: ["Maximize", "Ingrandisci", "Maximizar"],
+  kindTerminal: ["Terminal", "Terminale", "Terminal"],
+  editTerminal: ["Edit terminal", "Modifica terminale", "Editar terminal"],
+  description: ["Description (optional)", "Descrizione (facoltativa)", "Descrição (opcional)"],
+  descPh: ["What it is for", "A cosa serve", "Para que serve"],
+  oneProject: ["1 project", "1 progetto", "1 projeto"], manyProjects: ["{n} projects", "{n} progetti", "{n} projetos"],
+  oneItem: ["1 item", "1 elemento", "1 item"], manyItems: ["{n} items", "{n} elementi", "{n} itens"],
+  collapseAll: ["Collapse all", "Comprimi tutto", "Recolher tudo"],
+  sbCpu: ["Processor", "Processore", "Processador"], sbMem: ["Memory", "Memoria", "Memória"], sbGpu: ["Graphics card", "Scheda grafica", "Placa gráfica"],
+  sbAwakeOff: ["Keep the screen on", "Tieni lo schermo acceso", "Manter a tela ligada"],
+  sbAwakeOn: ["The screen is being kept on. Click to turn this off.", "Lo schermo resta acceso. Clicca per disattivare.", "A tela está sendo mantida ligada. Clique para desativar."],
+  setClose: ["Close settings (Esc)", "Chiudi le impostazioni (Esc)", "Fechar as configurações (Esc)"],
+  setGeneral: ["General", "Generali", "Geral"], setAppearance: ["Appearance", "Aspetto", "Aparência"], setStatusBar: ["Status bar", "Barra di stato", "Barra de status"],
+  setLanguageHint: ["Language of the interface. Your own texts are not translated.", "Lingua dell'interfaccia. I tuoi testi non vengono tradotti.", "Idioma da interface. Os seus textos não são traduzidos."],
+  setShellHint: ["Used by new terminals and new commands.", "Usato dai nuovi terminali e dai nuovi comandi.", "Usado por novos terminais e novos comandos."],
+  setOnCloseHint: ["What the close button and Alt+F4 do.", "Cosa fanno il pulsante di chiusura e Alt+F4.", "O que fazem o botão de fechar e o Alt+F4."],
+  setThemeHint: ["Colors of the whole application.", "Colori di tutta l'applicazione.", "Cores do aplicativo inteiro."],
+  setSizeHint: ["Size of the letters in the terminals.", "Dimensione dei caratteri nei terminali.", "Tamanho das letras nos terminais."],
+  setRadius: ["Corner roundness", "Arrotondamento degli angoli", "Arredondamento dos cantos"],
+  setRadiusHint: ["How round the corners of the window are.", "Quanto sono arrotondati gli angoli della finestra.", "O quanto os cantos da janela são arredondados."],
+  setSquare: ["Square", "Retti", "Retos"], setSlight: ["Slight", "Leggero", "Leve"], setMedium: ["Medium", "Medio", "Médio"],
+  setRound: ["Round", "Arrotondato", "Arredondado"], setRounder: ["Very round", "Molto arrotondato", "Bem arredondado"],
+  setControls: ["Window buttons", "Pulsanti della finestra", "Botões da janela"],
+  setControlsHint: ["Style and side of the minimize, maximize and close buttons.", "Stile e lato dei pulsanti riduci, ingrandisci e chiudi.", "Estilo e lado dos botões de minimizar, maximizar e fechar."],
+  setMac: ["macOS (dots on the left)", "macOS (pallini a sinistra)", "macOS (bolinhas à esquerda)"],
+  setWindows: ["Windows (on the right)", "Windows (a destra)", "Windows (à direita)"],
+  setCpu: ["Processor use", "Uso del processore", "Uso do processador"], setCpuHint: ["Shows the CPU percentage.", "Mostra la percentuale di CPU.", "Mostra o percentual de CPU."],
+  setMem: ["Memory use", "Uso della memoria", "Uso da memória"], setMemHint: ["Shows the percentage of memory in use.", "Mostra la percentuale di memoria in uso.", "Mostra o percentual de memória em uso."],
+  setGpu: ["Graphics card use", "Uso della scheda grafica", "Uso da placa gráfica"], setGpuHint: ["Shows the graphics processing percentage.", "Mostra la percentuale di elaborazione grafica.", "Mostra o percentual de processamento gráfico."],
+  setAwake: ["Coffee cup", "Tazzina di caffè", "Xícara de café"],
+  setAwakeHint: ["A button that keeps the screen on while a long command runs.", "Un pulsante che tiene lo schermo acceso durante un comando lungo.", "Um botão que mantém a tela ligada enquanto um comando demorado roda."],
+});
+Object.assign(settings, { onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on" });
+
+/* descriptions and saved terminals in the sample data */
+const describe = (p, name, desc) => { const c = p.commands.find(x => x.name === name); if (c) c.desc = desc; };
+describe(projects[0], "Migrate the database", "Applies the pending migrations");
+describe(projects[1], "Build the pages", "Renders every post to HTML");
+projects[0].commands.push(command("Backend shell", "", [], { terminal: true, desc: "Free terminal at the project root" }));
+const runnable = p => p.commands.filter(c => !c.terminal);
+
+/* a saved terminal opens a shell and runs nothing */
+const openV10 = open;
+open = function (id) {
+  const found = find(id);
+  if (found?.c.terminal) {
+    if (!session(id)) tabs.push({ id, lines: [["dim", t("simulated", { shell: found.c.shell })]], state: "idle" });
+    Object.assign(session(id), { shell: found.c.shell, cwd: cwdOf(found.p, found.c) });
+    go(id);
+    return focusPrompt();
+  }
+  openV10(id);
+};
+const runV10 = run;
+run = id => find(id)?.c.terminal ? open(id) : runV10(id);
+const startV8 = start;
+start = function (tab, text) {
+  if (find(tab.id).c.terminal) { delete tab.draft; return type(tab, text ?? ""); }
+  startV8(tab, text);
+};
+
+/* Ctrl+T and the + button: in the folder of the project on screen, otherwise at the root */
+const projectOfTab = tab => !tab ? null : tab.free ? projects.find(p => p.id === tab.project) || null
+  : tab.req ? findReq(tab.id).p : find(tab.id).p;
+newSession = function () {
+  const project = projectOfTab(current());
+  if (project) project.open = true;
+  const tab = { id: "s" + ++free, free: true, n: free, project: project?.id ?? null, shell: settings.shell, cwd: project?.path || "C:\\",
+    state: "idle", lines: [["dim", t("simulated", { shell: settings.shell })]] };
+  tabs.push(tab);
+  go(tab.id);
+  focusPrompt();
+};
+actions.new = () => newSession();
+const groupOfV8 = groupOf;
+groupOf = tab => {
+  const project = tab.free && projectOfTab(tab);
+  return project ? { key: project.id, name: project.name, hue: HUES[projects.indexOf(project) % HUES.length] } : groupOfV8(tab);
+};
+
+/* side bar: totals, terminals with their own icon, descriptions */
+const itemRowV10 = itemRow;
+itemRow = function (p, item) {
+  const node = itemRowV10(p, item);
+  const label = node.querySelector(".label");
+  if (item.desc) {
+    label.title = [item.desc, label.title].filter(Boolean).join("\n");
+    if (!label.querySelector("small")) label.append(el("small", { textContent: item.desc }));
+  }
+  if (item.terminal) {
+    node.classList.add("terminal");
+    node.querySelector(".lead").replaceChildren(el("span", { className: "terminal-icon", innerHTML: svg("M3 4l4 4-4 4M8.500 12h4.500") }));
+    node.querySelectorAll(".act.i-play, .act.i-again, .act.i-stop").forEach(b => b.remove());
+  }
+  return node;
+};
+const sessionRow = s => row("item" + (s.id === active ? " on" : ""), () => go(s.id),
+  el("span", { className: "lead" }, el("span", { className: "dot" })),
+  el("span", { className: "label" }, el("span", { textContent: t("session", { n: s.n }) }), el("small", { textContent: s.shell })));
+const projectBlockV10 = projectBlock;
+projectBlock = function (p) {
+  const block = projectBlockV10(p);
+  const up = runnable(p).filter(c => session(c.id)?.state === "run").length;
+  block.querySelector(".project .count").textContent = `${up}/${runnable(p).length}`;
+  if (p.open) block.append(...tabs.filter(s => s.free && s.project === p.id).map(sessionRow));
+  return block;
+};
+terminalBlock = function () {
+  const loose = tabs.filter(s => s.free && !projectOfTab(s));
+  if (!loose.length) return [];
+  return [el("div", { className: "block" },
+    groupHead("plain", t("terminals"), loose.length, () => { terminalsOpen = !terminalsOpen; render(); }, terminalsOpen),
+    ...(terminalsOpen ? loose.map(sessionRow) : []))];
+};
+const sideHead = el("div", { className: "side-head", id: "sideHead" });
+$("tree").before(sideHead);
+function collapseAll() {
+  for (const p of projects) { p.open = false; p.folders.forEach(f => f.open = false); }
+  terminalsOpen = false;
+  render();
+}
+function renderSideHead() {
+  const items = projects.reduce((n, p) => n + p.commands.length + p.requests.length, 0);
+  const count = (n, one, many) => n === 1 ? t(one) : t(many, { n });
+  sideHead.hidden = !projects.length;
+  sideHead.replaceChildren(
+    el("span", { textContent: `${count(projects.length, "oneProject", "manyProjects")} · ${count(items, "oneItem", "manyItems")}` }),
+    el("button", { title: t("collapseAll"), ariaLabel: t("collapseAll"), innerHTML: svg("M4.500 2.500L8 6l3.500-3.500M4.500 13.500L8 10l3.500 3.500"), onclick: collapseAll }));
+}
+
+/* terminals are not processes: they stay out of the home screen */
+const renderHomeV10 = renderHome;
+renderHome = function () {
+  const all = projects.map(p => p.commands);
+  projects.forEach(p => p.commands = runnable(p));
+  try { renderHomeV10(); }
+  finally { projects.forEach((p, i) => p.commands = all[i]); }
+};
+
+/* tabs scroll sideways without a bar, with the wheel */
+let stripScroll = 0, stripActive = null;
+const renderTabsV10 = renderTabs;
+renderTabs = function () {
+  stripScroll = $("tabs").querySelector(".strip")?.scrollLeft ?? stripScroll;
+  renderTabsV10();
+  if (!tabs.length) return;
+  const strip = el("div", { className: "strip" });
+  const fixed = node => node.matches(".v8-toggle, .v9-closeall");
+  strip.append(...[...$("tabs").children].filter(node => !fixed(node)));
+  $("tabs").querySelector(".v9-closeall").before(strip);
+  strip.onwheel = e => { e.preventDefault(); strip.scrollLeft += e.deltaY || e.deltaX; };
+  strip.scrollLeft = stripScroll;
+  /* by hand: scrollIntoView would also move the page around the frame */
+  const on = active !== stripActive && strip.querySelector(".tab.on");
+  if (on) {
+    const box = strip.getBoundingClientRect(), tab = on.getBoundingClientRect();
+    strip.scrollLeft += Math.min(0, tab.left - box.left) || Math.max(0, tab.right - box.right);
+  }
+  stripActive = active;
+};
+
+/* Windows window buttons, an option next to the dots */
+document.querySelector(".group.end").append(el("div", { className: "winbtns", innerHTML:
+  '<button data-do="hide" data-tt="minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>'
+  + '<button data-do="full" data-tt="maximize"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>'
+  + '<button class="shut" data-do="close" data-tt="close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>' }));
+
+/* status bar: how busy the computer is (made up here) and the coffee cup */
+const meterIcon = {
+  cpu: '<rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6 1.500V4M10 1.500V4M6 12v2.500M10 12v2.500M1.500 6H4M1.500 10H4M12 6h2.500M12 10h2.500"/>',
+  mem: '<path d="M1.500 4.500h13v6h-13zM3.500 10.500V13M6.500 10.500V13M9.500 10.500V13M12.500 10.500V13M5 6.500v2M8 6.500v2M11 6.500v2"/>',
+  gpu: '<path d="M1.500 2.500v11M1.500 4h13v7.500h-13M5 11.500V14h5v-2.500"/><circle cx="9.500" cy="7.700" r="2.200"/>',
+};
+const meters = el("div", { className: "meters", id: "statusBar" });
+for (const [name, path] of Object.entries(meterIcon)) {
+  const item = el("span", { className: "meter", role: "img", innerHTML: `<svg viewBox="0 0 16 16">${path}</svg><span class="value"></span>` });
+  item.dataset.item = name;
+  meters.append(item);
+}
+const cup = el("button", { type: "button", id: "awakeBtn", ariaPressed: "false",
+  innerHTML: '<svg viewBox="0 0 16 16"><path d="M3 6.500h8V10a3.500 3.500 0 0 1-3.500 3.500h-1A3.500 3.500 0 0 1 3 10zM11 7.500h1a1.750 1.750 0 0 1 0 3.500h-1.200M5.500 2v2M8.500 2v2"/></svg>' });
+cup.dataset.item = "awake";
+meters.append(cup);
+$("statusR").before(meters);
+let tick = 0, awake = false;
+function paintMeters() {
+  const values = { cpu: 9 + (tick * 7) % 19, mem: 47 + tick % 4, gpu: 3 + (tick * 5) % 11 };
+  const names = { cpu: "sbCpu", mem: "sbMem", gpu: "sbGpu", awake: awake ? "sbAwakeOn" : "sbAwakeOff" };
+  for (const item of meters.children) {
+    const name = item.dataset.item;
+    item.hidden = settings[name] !== "on";
+    item.title = item.ariaLabel = t(names[name]);
+    if (name !== "awake") item.querySelector(".value").textContent = values[name] + "%";
+  }
+  cup.setAttribute("aria-pressed", String(awake));
+}
+cup.onclick = () => { awake = !awake; paintMeters(); };
+setInterval(() => { tick++; paintMeters(); }, 2000);
+
+/* settings: a screen over the content instead of a dialog */
+const settingsScreen = el("div", { id: "setDialog", hidden: true });
+settingsScreen.append($("setForm"));
+$("setDialog").remove();
+document.querySelector("section.view").append(settingsScreen);
+const choice = (key, hint, name, options) => `<label class="option"><span class="text"><b data-t="${key}"></b><small data-t="${hint}"></small></span><select name="${name}">${options}</select></label>`;
+const option = (value, key) => `<option value="${value}" data-t="${key}"></option>`;
+const toggle = (key, name) => `<label class="option"><span class="text"><b data-t="${key}"></b><small data-t="${key}Hint"></small></span><input type="checkbox" name="${name}"></label>`;
+const group = (key, rows) => `<h3 data-t="${key}"></h3><div class="card-list">${rows}</div>`;
+$("setForm").innerHTML = `<div class="set-head"><h2 data-t="settings"></h2><button type="button" class="icon" id="setClose" data-tt="setClose"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`
+  + group("setGeneral",
+    choice("language", "setLanguageHint", "lang", '<option value="en">English</option><option value="it">Italiano</option><option value="pt">Português</option>')
+    + choice("defaultShell", "setShellHint", "shell", "<option>PowerShell</option><option>CMD</option><option>Git Bash</option>")
+    + choice("onClose", "setOnCloseHint", "onClose", option("quit", "toQuit") + option("tray", "toTray")))
+  + group("setAppearance",
+    choice("appearance", "setThemeHint", "theme", option("dark", "dark") + option("light", "light"))
+    + choice("fontSize", "setSizeHint", "size", "<option>12</option><option>13</option><option>15</option><option>17</option>")
+    + choice("setRadius", "setRadiusHint", "radius", option("0", "setSquare") + option("8", "setSlight") + option("12", "setMedium") + option("18", "setRound") + option("24", "setRounder"))
+    + choice("setControls", "setControlsHint", "controls", option("mac", "setMac") + option("windows", "setWindows")))
+  + group("setStatusBar", toggle("setCpu", "cpu") + toggle("setMem", "mem") + toggle("setGpu", "gpu") + toggle("setAwake", "awake"));
+const closeSettings = () => settingsScreen.hidden = true;
+$("setClose").onclick = closeSettings;
+$("setForm").onsubmit = e => e.preventDefault();
+$("setForm").onchange = e => {
+  const field = e.target;
+  settings[field.name] = field.type === "checkbox" ? (field.checked ? "on" : "off") : field.value;
+  applySettings();
+  $("api").dataset.tab = "";
+  render();
+};
+const applySettingsV10 = applySettings;
+applySettings = function () {
+  applySettingsV10();
+  const root = document.documentElement;
+  root.dataset.controls = settings.controls;
+  root.style.setProperty("--radius", settings.radius + "px");
+  if (window.frameElement?.id === "app") window.frameElement.style.borderRadius = settings.radius + "px";
+  paintMeters();
+  fillSettings();   /* the page around the frame also changes the language and the theme */
+};
+function fillSettings() {
+  for (const field of $("setForm").elements) {
+    if (!(field.name in settings)) continue;
+    if (field.type === "checkbox") field.checked = settings[field.name] === "on";
+    else field.value = settings[field.name];
+  }
+}
+actions.settings = () => {
+  fillSettings();
+  settingsScreen.hidden = false;
+  /* the status bar stays visible, whatever its height */
+  settingsScreen.style.bottom = document.querySelector(".status").offsetHeight + "px";
+};
+const goV10 = go;
+go = (...args) => { closeSettings(); goV10(...args); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSettings(); });
+
+/* a third kind of item, Terminal, and an optional description for all of them */
+const terminalKind = radio("terminal"), terminalText = el("span");
+kinds.push(terminalKind);
+kindText.push(terminalText);
+typeBar.append(el("label", {}, terminalKind, terminalText));
+terminalKind.onchange = () => { showKind("terminal"); $("cmdTitle").textContent = t("newItem"); };
+const descText = el("span"), descInput = el("input", { name: "desc", maxLength: 200 });
+cmdForm.elements.name.closest("label").after(el("label", {}, descText, descInput));
+const showKindV4 = showKind;
+showKind = function (kind) {
+  showKindV4(kind === "request" ? "request" : "command");
+  if (kind !== "terminal") return;
+  for (const name of ["cmd", "port", "boot"]) {
+    const input = cmdForm.elements[name];
+    input.disabled = true;
+    input.closest("label").hidden = true;
+  }
+};
+const editCommandV4 = editCommand;
+editCommand = function (id, projectId, kind = "command") {
+  if (id && kind === "command" && find(id)?.c.terminal) kind = "terminal";
+  editCommandV4(id, projectId, kind);
+  if (!projects.length) return;
+  terminalText.textContent = t("kindTerminal");
+  descText.textContent = t("description");
+  descInput.placeholder = t("descPh");
+  descInput.value = (id && (kind === "request" ? findReq(id).r : find(id).c).desc) || "";
+  if (kind === "terminal" && id) $("cmdTitle").textContent = t("editTerminal");
+};
+const submitV4 = cmdForm.onsubmit;
+cmdForm.onsubmit = e => {
+  const kind = cmdForm.elements.kind.value, id = editing, desc = descInput.value.trim();
+  const target = projects.find(p => p.id === cmdForm.elements.project.value);
+  submitV4(e);
+  const item = id ? (kind === "request" ? findReq(id).r : find(id).c) : (kind === "request" ? target.requests : target.commands).at(-1);
+  item.desc = desc;
+  if (kind === "terminal") Object.assign(item, { terminal: true, cmd: "", boot: false, port: null, out: [] });
+  render();
+};
+
+const renderV10 = render;
+render = function () { renderV10(); renderSideHead(); paintMeters(); };
+applySettings();
+render();
+<\/script>
+<style>
 /* phones: two-row toolbar, sidebar as a drawer */
 @media (max-width: 600px) {
   .toolbar { grid-template-columns: auto 1fr; gap: 8px; padding: 8px 10px 4px; }
@@ -2714,7 +3084,7 @@ const TEXT = {
   featTitle: ['From the first command to the error fix', 'Dal primo comando alla correzione dell\'errore', 'Do primeiro comando ao conserto do erro'],
   featLead: ['Start the project, see what broke and ask for help without rebuilding the story by hand.', 'Avvia il progetto, scopri cosa si è rotto e chiedi aiuto senza ricostruire tutto a mano.', 'Suba o projeto, veja o que quebrou e peça ajuda sem remontar a história na mão.'],
   f1Title: ['Your commands, organized your way', 'I tuoi comandi, organizzati a modo tuo', 'Seus comandos, organizados do seu jeito'],
-  f1Text: ['Create folders, drag to reorder and keep commands and requests side by side. [One button starts the whole project], and you confirm the list first.', 'Crea cartelle, trascina per riordinare e tieni comandi e richieste insieme. [Un pulsante avvia tutto il progetto], dopo che hai confermato l\'elenco.', 'Crie pastas, arraste para reordenar e deixe comandos e requisições lado a lado. [Um botão sobe o projeto inteiro], depois de você conferir a lista.'],
+  f1Text: ['Commands, requests and terminals side by side, in folders you drag into order, each with a short description if you like. [One button starts the whole project], and you confirm the list first.', 'Comandi, richieste e terminali insieme, in cartelle che riordini trascinando, ognuno con una breve descrizione se vuoi. [Un pulsante avvia tutto il progetto], dopo che hai confermato l\'elenco.', 'Comandos, requisições e terminais lado a lado, em pastas que você ordena arrastando, cada um com uma descrição curta se quiser. [Um botão sobe o projeto inteiro], depois de você conferir a lista.'],
   f2Title: ['It failed? Copy the error for AI', 'Errore? Copialo per l\'IA', 'Falhou? Copie o erro para a IA'],
   f2Text: ['Project, folder, command and output in one text, [with passwords and tokens hidden]. You review it and paste it where you like. Bottega sends nothing.', 'Progetto, cartella, comando e output in un unico testo, [con password e token nascosti]. Lo controlli e lo incolli dove vuoi. Bottega non invia nulla.', 'Projeto, pasta, comando e saída num texto só, [com senhas e tokens ocultados]. Você revisa e cola onde quiser. O Bottega não envia nada.'],
   f3Title: ['API requests next to the commands', 'Richieste API accanto ai comandi', 'Requisições de API ao lado dos comandos'],
@@ -2768,7 +3138,7 @@ const TEXT = {
   q5: ["Where are my commands stored?", "Dove vengono salvati i comandi?", "Onde meus comandos ficam salvos?"],
   a5: ["In a file next to the app, on your computer. You can export it to back up or move to another machine.", "In un file accanto all'app, sul tuo computer. Puoi esportarlo per fare un backup o passare a un altro computer.", "Num arquivo ao lado do app, no seu computador. Dá para exportar como backup ou para levar a outra máquina."],
   q6: ["What happens when I close the window?", "Cosa succede quando chiudo la finestra?", "O que acontece quando fecho a janela?"],
-  a6: ["By default it goes to the tray and your commands keep running. In settings you can make it quit and stop everything.", "Per impostazione predefinita va nell'area di notifica e i comandi continuano. Nelle impostazioni puoi farlo chiudere fermando tutto.", "Por padrão ele vai para a bandeja e os comandos continuam rodando. Nas configurações dá para sair e encerrar tudo."],
+  a6: ["It quits and stops everything. To keep your commands running, use the minimize button, which sends Bottega to the tray, or choose that for closing in settings.", "Si chiude e ferma tutto. Per lasciare i comandi in esecuzione usa il pulsante riduci, che manda Bottega nell'area di notifica, oppure scegli questo comportamento nelle impostazioni.", "Ele encerra tudo. Para manter os comandos rodando, use o botão de minimizar, que manda o Bottega para a bandeja, ou escolha esse comportamento nas configurações."],
   endTitle: ["Open the project. Press Enter.", "Apri il progetto. Premi Invio.", "Abra o projeto. Aperte Enter."],
   endLead: ["Save your commands once and stop looking for them.", "Salva i comandi una volta e smetti di cercarli.", "Salve os comandos uma vez e pare de procurar."],
   footAbout: ["A workshop for the commands and API requests of your projects.", "Una bottega per i comandi e le richieste API dei tuoi progetti.", "Uma oficina para os comandos e as requisições de API dos seus projetos."],
@@ -2808,7 +3178,7 @@ const TEXT = {
   f4Title: ['See everything that is running', 'Vedi tutto quello che è in esecuzione', 'Veja tudo o que está rodando'],
   f4Text: ['The home screen lists each process with status, port, uptime and memory. Switch to [metrics] for runs, failures and response times.', 'La pagina iniziale elenca ogni processo con stato, porta, tempo e memoria. Passa alle [metriche] per esecuzioni, errori e tempi di risposta.', 'A tela inicial lista cada processo com estado, porta, tempo e memória. Troque para [métricas] e veja execuções, falhas e tempos de resposta.'],
   f5Title: ['A real terminal, with tabs grouped by project', 'Un vero terminale, con schede raggruppate per progetto', 'Terminal de verdade, com abas agrupadas por projeto'],
-  f5Text: ['PowerShell, CMD and Git Bash inside the app. Group the tabs by project and [collapse the ones you are not using].', 'PowerShell, CMD e Git Bash dentro l\'app. Raggruppa le schede per progetto e [comprimi quelle che non usi].', 'PowerShell, CMD e Git Bash dentro do app. Agrupe as abas por projeto e [recolha o que não está usando].'],
+  f5Text: ['PowerShell, CMD and Git Bash inside the app. Ctrl+T opens one in the folder of the project you are on. Scroll through many tabs, group them by project and [collapse the ones you are not using].', 'PowerShell, CMD e Git Bash dentro l\'app. Ctrl+T ne apre uno nella cartella del progetto in cui sei. Scorri tra molte schede, raggruppale per progetto e [comprimi quelle che non usi].', 'PowerShell, CMD e Git Bash dentro do app. Ctrl+T abre um na pasta do projeto em que você está. Role entre muitas abas, agrupe por projeto e [recolha o que não está usando].'],
   shotPort: ['Running, port 8000', 'In esecuzione, porta 8000', 'Rodando, porta 8000'],
   shotFailed: ['The command failed with code 1.', 'Il comando è fallito con codice 1.', 'O comando falhou com código 1.'],
   shotCopy: ['Copy error for AI', 'Copia errore per l\'IA', 'Copiar erro para IA'],
@@ -2823,6 +3193,14 @@ const TEXT = {
   x8Text: ['Everything is saved on your computer, and sensitive headers are encrypted.', 'Tutto è salvato sul tuo computer e le intestazioni sensibili sono cifrate.', 'Tudo fica salvo no seu computador, e os cabeçalhos sensíveis são cifrados.'],
   x9Title: ['Dark or light, 3 languages', 'Scuro o chiaro, 3 lingue', 'Escuro ou claro, 3 idiomas'],
   x9Text: ['English, Italian and Portuguese, with the terminal following the theme.', 'Inglese, italiano e portoghese, con il terminale che segue il tema.', 'Inglês, italiano e português, com o terminal seguindo o tema.'],
+  x10Title: ['Saved terminals', 'Terminali salvati', 'Terminais salvos'],
+  x10Text: ['Keep a shell in the right folder as an item of the project. It opens and runs nothing.', 'Tieni una shell nella cartella giusta come elemento del progetto. Si apre senza eseguire nulla.', 'Deixe um terminal na pasta certa como item do projeto. Ele abre sem executar nada.'],
+  x11Title: ['Status bar', 'Barra di stato', 'Barra de status'],
+  x11Text: ['CPU, memory and graphics card use, and a coffee cup that keeps the screen on.', 'Uso di CPU, memoria e scheda grafica, e una tazzina che tiene lo schermo acceso.', 'Uso de CPU, memória e placa gráfica, e uma xícara de café que mantém a tela ligada.'],
+  x12Title: ['Make it yours', 'A modo tuo', 'Do seu jeito'],
+  x12Text: ['Corner roundness, window buttons in the macOS or Windows style and what the status bar shows.', 'Arrotondamento degli angoli, pulsanti in stile macOS o Windows e cosa mostra la barra di stato.', 'Arredondamento dos cantos, botões no estilo macOS ou Windows e o que a barra de status mostra.'],
+  shotCounts: ['2 projects · 5 items', '2 progetti · 5 elementi', '2 projetos · 5 itens'],
+  shotShell: ['Terminal at the project root', 'Terminale nella cartella del progetto', 'Terminal na raiz do projeto'],
   kClose: ['Close tab', 'Chiudi scheda', 'Fechar aba'],
   kRestart: ['Restart', 'Riavvia', 'Reiniciar'],
   q7: ['Does “Copy error for AI” send my code anywhere?', '“Copia errore per l\'IA” invia il mio codice da qualche parte?', 'O “Copiar erro para IA” envia meu código para algum lugar?'],
@@ -2975,10 +3353,14 @@ new IntersectionObserver(([e], observer) => {
 }, { rootMargin: "700px" }).observe($("appbox"));
 
 document.documentElement.classList.add("js");
-const seenOnce = new IntersectionObserver(entries => {
-  for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); seenOnce.unobserve(e.target); }
-}, { threshold: .15 });
-for (const n of document.querySelectorAll(".reveal")) seenOnce.observe(n);
+/* every way down plays the entrance again: rearmed only once the block has left by the bottom */
+const reveals = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.intersectionRatio >= .15) e.target.classList.add("in");
+    else if (!e.isIntersecting && e.boundingClientRect.top > 0) e.target.classList.remove("in");
+  }
+}, { threshold: [0, .15] });
+for (const n of document.querySelectorAll(".reveal")) reveals.observe(n);
 
 /* replay the light beam: armed again only after the name has fully left the screen */
 new IntersectionObserver(([e]) => {
