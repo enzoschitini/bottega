@@ -14,7 +14,7 @@ Os comandos de cada projeto costumam ficar decorados, digitados de novo ou anota
 
 ## Baixar
 
-[**Baixar o instalador para Windows**](https://drive.usercontent.google.com/download?id=19eXp1OhjmSWiKQ1Ta5ME0lvQXM9cee7L&export=download&confirm=t) (Windows 10 ou 11, 64 bits)
+[**Baixar o instalador para Windows**](https://drive.usercontent.google.com/download?id=17lreKrlvajsrTAGfEcfsx4nDV9xVscpQ&export=download&confirm=t) (Windows 10 ou 11, 64 bits)
 
 1. Abra o `Bottega-Setup.exe` com dois cliques e clique em **OK**. Não precisa ser administrador.
 2. O Bottega abre e passa a aparecer na busca do Windows.
