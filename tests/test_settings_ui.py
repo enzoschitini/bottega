@@ -36,7 +36,7 @@ def test_settings_is_a_screen_inside_the_app(js):
     assert js("$('setDialog').open") is True
     assert js("$('setDialog').tagName") == "DIV"
     assert js("$('setDialog').closest('#app') !== null && document.querySelector('dialog[open]') === null") is True
-    assert js("document.querySelectorAll('#setDialog section h3').length") == 4
+    assert js("document.querySelectorAll('#setDialog section h3').length") == 5
 
 
 def test_every_option_has_an_explanation(js):
@@ -44,7 +44,9 @@ def test_every_option_has_an_explanation(js):
     assert js("Array.from(document.querySelectorAll('#setDialog .option')).filter(o => !o.querySelector('small').textContent)"
               ".length") == 0
     assert js("Array.from($('setForm').elements, f => f.name).filter(Boolean)") == [
-        "lang", "shell", "onClose", "theme", "size", "radius", "controls", "cpu", "mem", "gpu", "awake"]
+        "lang", "shell", "onClose", "theme", "size", "radius", "controls", "cpu", "mem", "gpu", "awake",
+        "agentMode", "agentModel", "agentEffort",
+        "agentNotify", "agentSound", "agentVolume", "agentMarkdown"]
 
 
 def test_close_button_and_escape_leave_the_screen(js):

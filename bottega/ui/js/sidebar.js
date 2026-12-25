@@ -20,6 +20,8 @@ addText({
   oneProject: ["1 project", "1 progetto", "1 projeto"], manyProjects: ["{n} projects", "{n} progetti", "{n} projetos"],
   oneItem: ["1 item", "1 elemento", "1 item"], manyItems: ["{n} items", "{n} elementi", "{n} itens"],
   collapseAll: ["Collapse all", "Comprimi tutto", "Recolher tudo"],
+  expandAll: ["Expand all", "Espandi tutto", "Expandir tudo"],
+  openFolder: ["Open folder", "Apri la cartella", "Abrir a pasta"],
 });
 let drag = null, renaming = null, editingCommand = null, editingProject = null, terminalsOpen = true;
 
@@ -192,10 +194,12 @@ function projectBlock(project) {
   const head = groupHead("", project.name, `${up}/${commands.length}`, () => { project.open = !project.open; save(); }, project.open);
   head.append(
     iconButton("plus", t("newItem") + ": " + project.name, () => editCommand(null, project.id)),
+    iconButton("folder", t("openFolder") + ": " + project.name, () => openProjectFolder(project)),
     up ? iconButton("stop", t("stopAll") + ": " + project.name, () => stopProject(project))
       : iconButton("play", t("startAll") + ": " + project.name, () => startProject(project), project.commands.some(c => c.boot) ? "go" : ""));
   withMenu(head, () => [
     [t("newItem"), () => editCommand(null, project.id)],
+    [t("newAgent"), () => newAgent(project.id)],
     [t("newFolder"), () => { newFolder(project); save(); }],
     [t("detect"), () => detectCommands(project)],
     [t("repoFile"), () => showRepo(project)],
@@ -214,7 +218,7 @@ function projectBlock(project) {
   const body = !project.open ? [] : siblings(project, null).flatMap(entry => !isFolder(project, entry) ? [itemRow(project, entry)]
     : [folderRow(project, entry), ...(entry.open ? items.filter(i => i.folder === entry.id).sort((a, b) => a.pos - b.pos).map(i => itemRow(project, i)) : [])]);
   const sessions = project.open ? tabs.filter(tab => tab.kind === "session" && tab.project === project.id) : [];
-  return el("div", { className: "block" }, head, ...body, ...sessions.map(sessionRow));
+  return el("div", { className: "block" }, head, ...body, ...sessions.map(sessionRow), ...(project.open ? agentRows(project) : []));
 }
 function sessionRow(tab) {
   return row("item session" + (tab.id === active ? " on" : ""), () => { go(tab.id); call(tab, "focus"); },
@@ -234,17 +238,23 @@ function renderSideHead() {
   const items = projects.reduce((sum, project) => sum + project.commands.length + project.requests.length, 0);
   const count = (n, one, many) => n === 1 ? t(one) : t(many, { n });
   $("sideHead").hidden = !projects.length;
+  /* one button: closes what is open, or opens everything when all is closed */
+  const open = projects.some(project => project.open) || (terminalsOpen && tabs.some(tab => tab.kind === "session" && !projectOf(tab)));
   $("sideHead").replaceChildren(
     el("span", { textContent: `${count(projects.length, "oneProject", "manyProjects")} · ${count(items, "oneItem", "manyItems")}` }),
-    iconButton("collapse", t("collapseAll"), collapseAll));
+    iconButton(open ? "collapse" : "expand", t(open ? "collapseAll" : "expandAll"), () => setAllOpen(!open)));
 }
-function collapseAll() {
+function setAllOpen(open) {
   for (const project of state.data.projects) {
-    project.open = false;
-    project.folders.forEach(folder => folder.open = false);
+    project.open = open;
+    project.folders.forEach(folder => folder.open = open);
   }
-  terminalsOpen = false;
+  terminalsOpen = open;
   save();
+}
+async function openProjectFolder(project) {
+  const error = await api.project.openFolder(project.path);
+  if (error) notify(t(error));
 }
 function renderSidebar() {
   /* never redraw in the middle of a drag or while a name is being typed */
@@ -373,6 +383,7 @@ Object.assign(actions, {
     if (chosen) field.value = chosen;
   },
   exportData: async () => {
+    await saveAgents();
     if (await flushSave()) return; /* the file would not have the latest changes */
     const result = await api.store.exportData();
     if (result !== "cancelled") notify(t(result || "exported"));
@@ -382,7 +393,9 @@ Object.assign(actions, {
     const warning = runningCommands() ? " " + t("importStops") : "";
     if (!confirm(t("confirmImport") + warning)) return;
     if (await flushSave()) return; /* what could not be written would be lost */
+    importing = true;
     const error = await api.store.importData();
+    if (error) importing = false;
     if (error === "cancelled") return;
     if (error) return notify(t(error));
     forgetChanges(); /* a pending save would write the old data over the imported one */
@@ -393,6 +406,8 @@ Object.assign(actions, {
       if (tab.kind === "request") cancelWait(tab); /* it must not send the imported request */
     }
     await loadState();
+    restoreAgents();
+    importing = false;
     applySettings();
     render();
     notify(t("imported"));

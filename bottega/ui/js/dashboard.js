@@ -151,8 +151,8 @@ function renderHome() {
   $("home").replaceChildren(el("div", { className: "dash" },
     el("div", { className: "hero" }, pet(mood), el("div", {}, el("h1", { textContent: "Bottega" }),
       el("p", { textContent: count ? `${t("dashTitle", { n: count })}. ${line}` : line }))),
-    el("div", { className: "switch" }, option("processes", "vProcesses"), option("metrics", "vMetrics")),
-    ...(view === "metrics" ? [metrics()] : state.data.projects.map(processCard))));
+    el("div", { className: "switch" }, option("processes", "vProcesses"), option("agents", "vAgents"), option("metrics", "vMetrics")),
+    ...(view === "agents" ? [agentBoard()] : view === "metrics" ? [metrics()] : state.data.projects.map(processCard))));
   $("home").scrollTop = scroll;
 }
 

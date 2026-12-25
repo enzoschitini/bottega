@@ -7,7 +7,7 @@ from bottega import web
 
 
 def test_bridges_registered(js):
-    assert js("Object.keys(api).sort()") == ["http", "project", "store", "system", "terminal", "windowApi"]
+    assert js("Object.keys(api).sort()") == ["agent", "http", "project", "store", "system", "terminal", "windowApi"]
 
 
 def test_store_load_returns_empty_data(js):
@@ -25,8 +25,9 @@ def test_every_slot_and_signal_of_the_contract_exists(js):
         "store": ["load", "save", "exportData", "importData", "pickFolder"],
         "http": ["send", "waitPort", "cancel", "toCurl", "fromCurl", "response", "portReady"],
         "system": ["stats", "keepAwake"],
+        "agent": ["load", "save", "start", "send", "files", "configure", "answer", "interrupt", "close", "event"],
         "windowApi": ["minimize", "close", "toggleMaximize", "startDrag", "startResize",
-                      "applySettings", "quit", "flushed"],
+                      "applySettings", "quit", "flushed", "notify"],
     }
     for name, members in contract.items():
         for member in members:

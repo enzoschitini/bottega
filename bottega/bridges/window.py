@@ -42,15 +42,33 @@ class WindowBridge(QObject):
     def quit(self):
         self.controller.quit()
 
+    @Slot(str, str)
+    def notify(self, title, body):
+        self.controller.notify(title, body)
+
     @Slot()
     def flushed(self):
         """The page has written its pending changes."""
         self.controller.flushed()
 
 
+class _Running:
+    """Terminals and agents as one: both are counted in the tray and ended on quitting."""
+
+    def __init__(self, managers):
+        self.managers = managers
+
+    def running_count(self) -> int:
+        return sum(manager.running_count() for manager in self.managers)
+
+    def kill_all(self) -> None:
+        for manager in self.managers:
+            manager.kill_all()
+
+
 def create(context):
-    terminal = context.bridges.get("terminal")
-    sessions = terminal.manager if terminal is not None else None
+    managers = [context.bridges[name].manager for name in ("terminal", "agent") if name in context.bridges]
+    sessions = _Running(managers) if managers else None
     controller = WindowController(context.view, sessions, data_dir=context.data_dir)
     store = context.bridges.get("store")
     if store is not None:

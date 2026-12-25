@@ -7,7 +7,7 @@ Criados na onda 0. As frentes paralelas dependem deles.
 ```json
 {
   "version": 1,
-  "settings": {"lang": "en", "theme": "dark", "shell": "PowerShell", "size": "13", "onClose": "quit", "controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on"},
+  "settings": {"lang": "en", "theme": "dark", "shell": "PowerShell", "size": "13", "onClose": "quit", "controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on", "agentMode": "manual", "agentModel": "default", "agentEffort": "default", "agentSound": "chime", "agentVolume": "60", "agentNotify": "on", "agentMarkdown": "off"},
   "projects": [{
     "id": "hex", "name": "", "path": "", "base": "http://127.0.0.1:8000", "open": true,
     "folders":  [{"id": "hex", "kind": "commands | requests", "name": "", "open": true}],
@@ -24,6 +24,7 @@ Criados na onda 0. As frentes paralelas dependem deles.
 - Campos acrescentados na V10, todos opcionais (a `version` continua 1): `pos` (número, ordem entre irmãos) em pastas, comandos e requisições; `boot` nos comandos (sobe com o projeto); `errors` e `dash` no projeto (caderno de erros e cartão aberto); `ui: {view, grouped}` e `metrics: {"AAAA-MM-DD": {runs, fails}}` na raiz (7 dias).
 - Uma pasta guarda comandos e requisições; `kind` é opcional e só existe em dados antigos.
 - O caderno de erros só guarda texto já mascarado. `errors` e `metrics` não vão na exportação.
+- `agents` na raiz: os chats sem histórico (`id`, `project`, `title`, `mode`, `model`, `effort`, `fav`); vão na exportação.
 
 ### Segredos (`secrets.dat`)
 - Valores de cabeçalhos sensíveis saem do `data.json` e ficam em `data/secrets.dat`, cifrados com DPAPI (via `ctypes`, sem `keyring`).
@@ -38,9 +39,10 @@ Cada classe é um `QObject` em `bottega/bridges/`, registrado no `QWebChannel` c
 | `terminal` | `TerminalBridge(manager)` | `start(sid, shell, cwd, command, cols, rows) -> str`; `write(sid, data)`; `resize(sid, cols, rows)`; `kill(sid)`; `shells() -> str` (lista JSON); `portHolder(port) -> str` (`{pid, name, sid}` ou `""`); `stats() -> str` (`{sid: {cpu, mem}}`) | `output(str sid, str data)`; `exited(str sid, int code)` |
 | `store` | `StoreBridge(store, parent_window)` | `load() -> str` (`{"data":…, "recovered": bool, "lost": bool}`); `save(json) -> str`; `exportData() -> str`; `importData() -> str`; `pickFolder(current) -> str` | nenhum |
 | `http` | `HttpBridge()` | `send(rid, json_request)`; `waitPort(rid, port, timeout_ms)`; `cancel(rid)`; `toCurl(json_request) -> str`; `fromCurl(text) -> str` | `response(str rid, str json)`; `portReady(str rid, bool ok)` |
-| `project` | `ProjectBridge()` | `detect(path) -> str` (lista `{name, cmd, file}`); `readRepo(path) -> str` (`{commands, requests}` ou `""`); `writeRepo(path, text) -> str` | nenhum |
+| `project` | `ProjectBridge()` | `detect(path) -> str` (lista `{name, cmd, file}`); `readRepo(path) -> str` (`{commands, requests}` ou `""`); `writeRepo(path, text) -> str`; `openFolder(path) -> str` | nenhum |
 | `system` | `SystemBridge()` | `stats() -> str` (`{cpu, mem, gpu}`, de 0 a 100 ou `null`); `keepAwake(on) -> bool` | nenhum |
-| `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()`; `flushed()` | nenhum |
+| `agent` | `AgentBridge()` | `send(aid, text, images) -> str` (`images`: lista JSON de `data:` URLs); `load() -> str` e `save(json) -> str` (`data/agents.json`); `start(aid, cwd, session) -> str`; `files(folder, query) -> str` (lista JSON de caminhos para o `@`); `configure(aid, key, value) -> str` (`mode`, `model` ou `effort`); `answer(aid, request, allow) -> str`; `interrupt(aid) -> str`; `close(aid)` | `event(str aid, str json)` |
+| `windowApi` | `WindowBridge(controller)` | `minimize()`; `close()`; `toggleMaximize()`; `startDrag()`; `startResize(edge)`; `applySettings(json)`; `quit()`; `flushed()`; `notify(title, body)` | nenhum |
 
 A página define `window.setMaximized(bool)`; o `WindowController` a chama quando o estado muda e depois de `applySettings`, para tirar o arredondamento dos cantos com a janela maximizada.
 
@@ -57,6 +59,8 @@ O JSON do sinal `response` é `{status, reason, ms, size, headers, body, binary,
 `exportData` devolve `""`, `"cancelled"` ou `"save_failed"`; `importData` devolve `""`, `"cancelled"`, `"import_invalid"` ou `"save_failed"` (arquivo válido, mas o disco não gravou). `pickFolder` abre o seletor de pastas e devolve o caminho, ou `""` se cancelado (acrescentado na onda 0 para a tarefa 2.3).
 
 Cada módulo de `bridges/` tem uma fábrica `create(context) -> QObject` (`context.data_dir`, `context.view`, `context.bridges`), chamada por `app.py` na ordem da tabela. `TerminalBridge` expõe `.manager` e `WindowBridge`, `.controller`.
+
+`agent` executa o `claude` do `PATH` na pasta do projeto. Os retornos `str` são `""` ou `"agent_missing"`, `"cwd_missing"`, `"start_failed"`, `"agent_gone"`, `"image_invalid"` (também chaves de tradução). Os eventos estão descritos em `core/agent.py`.
 
 `command` vazio em `start` abre um shell interativo. `command` preenchido executa e encerra.
 

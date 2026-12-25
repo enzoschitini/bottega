@@ -120,6 +120,7 @@ class WindowController(QObject):
         self._quit_action = menu.addAction("", self.quit)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self._tray_activated)
+        self.tray.messageClicked.connect(self.show_window)
         self._retranslate()
         self.tray.show()
 
@@ -269,6 +270,11 @@ class WindowController(QObject):
         answer()  # one may have arrived while the application was starting
 
     # --- settings and tray ---
+
+    def notify(self, title: str, body: str) -> None:
+        """A Windows notification; clicking it brings the window back."""
+        if self.tray.isVisible():
+            self.tray.showMessage(title, body[:200], self.tray.icon(), 6000)
 
     def apply_settings(self, settings: dict) -> None:
         self.on_close = settings.get("onClose", self.on_close)

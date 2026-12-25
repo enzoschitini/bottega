@@ -8,7 +8,7 @@ const apiReady = new Promise(resolve => {
     bridgeObjects = objects;
     const call = (object, name) => (...args) => new Promise(done => objects[object][name](...args, done));
     const parsed = (object, name) => (...args) => call(object, name)(...args).then(text => text ? JSON.parse(text) : null);
-    const { terminal, store, http, project, windowApi, system } = objects;
+    const { terminal, store, http, project, windowApi, system, agent } = objects;
     Object.assign(api, {
       terminal: {
         start: call("terminal", "start"), /* (sid, shell, cwd, command, cols, rows) -> "" | error code */
@@ -41,14 +41,27 @@ const apiReady = new Promise(resolve => {
       project: {
         detect: parsed("project", "detect"), /* (path) -> [{name, cmd, file}] */
         readRepo: parsed("project", "readRepo"), /* (path) -> {commands, requests} | null */
+        openFolder: call("project", "openFolder"), /* (path) -> "" | "cwd_missing" */
         writeRepo: call("project", "writeRepo"), /* (path, text) -> "" | error code */
+      },
+      agent: {
+        load: parsed("agent", "load"), /* -> the saved agents */
+        save: list => call("agent", "save")(JSON.stringify(list)),
+        start: call("agent", "start"), /* (aid, cwd, session) -> "" | error code */
+        send: (aid, text, images) => call("agent", "send")(aid, text, JSON.stringify(images)),
+        configure: call("agent", "configure"), /* (aid, "mode" | "model" | "effort", value) */
+        files: parsed("agent", "files"), /* (folder, query) -> string[] */
+        answer: call("agent", "answer"), /* (aid, request, allow) */
+        interrupt: call("agent", "interrupt"),
+        close: call("agent", "close"),
+        event: { connect: fn => agent.event.connect((aid, text) => fn(aid, JSON.parse(text))) },
       },
       system: {
         stats: parsed("system", "stats"), /* -> {cpu, mem, gpu}: 0 to 100, or null if unknown */
         keepAwake: call("system", "keepAwake"), /* (on) -> whether the screen is being kept on */
       },
       windowApi: {
-        ...Object.fromEntries(["minimize", "close", "toggleMaximize", "startDrag", "startResize", "quit", "flushed"]
+        ...Object.fromEntries(["minimize", "close", "toggleMaximize", "startDrag", "startResize", "quit", "flushed", "notify"]
           .map(name => [name, call("windowApi", name)])),
         applySettings: settings => call("windowApi", "applySettings")(JSON.stringify(settings)),
       },
@@ -60,7 +73,7 @@ const apiReady = new Promise(resolve => {
   if (!window.qt) return connect(createMockBridge());
   if (!window.QWebChannel) return bridgeFailed();
   new QWebChannel(qt.webChannelTransport, channel => {
-    const missing = ["terminal", "store", "http", "project", "windowApi", "system"].some(name => !channel.objects[name]);
+    const missing = ["terminal", "store", "http", "project", "windowApi", "system", "agent"].some(name => !channel.objects[name]);
     if (missing) return bridgeFailed();
     connect(channel.objects);
   });

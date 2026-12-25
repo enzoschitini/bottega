@@ -224,3 +224,26 @@ def test_header_counts_and_collapses_everything(seeded):
     assert seeded("$('tree').querySelectorAll('.item').length") == 0
     seeded("state.data.projects = []; save()")
     assert seeded("$('sideHead').hidden") is True
+
+
+def test_the_header_button_turns_into_expand(seeded):
+    click = "$('sideHead').querySelector('button').click()"
+    title = "$('sideHead').querySelector('button').title"
+    assert seeded(title) == "Collapse all"
+    seeded(click)
+    assert seeded(title) == "Expand all"
+    seeded(click)
+    assert seeded("state.data.projects.map(p => [p.open, p.folders.map(f => f.open)])") == [[True, [True]]]
+    assert seeded(title) == "Collapse all"
+
+
+def test_the_project_row_opens_its_folder_and_nothing_else(seeded, tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr("os.startfile", opened.append)
+    assert seeded("[...$('tree').querySelector('.row.project').querySelectorAll('button')].map(b => b.classList[1])") == [
+        "i-plus", "i-folder", "i-play", "i-more"]
+    seeded("$('tree').querySelector('.row.project .i-folder').click()")
+    assert wait_until(lambda: opened == [str(tmp_path)]), opened
+    (tmp_path / "run.bat").write_text("")
+    assert seeded(f"api.project.openFolder({json.dumps(str(tmp_path / 'run.bat'))})") == "cwd_missing"
+    assert len(opened) == 1

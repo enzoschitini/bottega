@@ -12,7 +12,7 @@ function createMockBridge() {
     const result = fn(...args);
     if (done) setTimeout(done, 0, result);
   };
-  let data = { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on" }, projects: [] };
+  let data = { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on", agentMode: "manual", agentModel: "default", agentEffort: "default", agentSound: "chime", agentVolume: "60", agentNotify: "on", agentMarkdown: "off" }, projects: [] };
   const output = signal(), exited = signal(), response = signal(), portReady = signal();
   return {
     terminal: {
@@ -51,13 +51,26 @@ function createMockBridge() {
     project: {
       detect: slot(() => "[]"),
       readRepo: slot(() => ""),
+      openFolder: slot(() => ""),
       writeRepo: slot(() => ""),
+    },
+    agent: {
+      load: slot(() => "[]"),
+      save: slot(() => ""),
+      start: slot(() => "agent_missing"), /* a browser cannot run anything */
+      send: slot(() => "agent_gone"),
+      configure: slot(() => ""),
+      files: slot(() => "[]"),
+      answer: slot(() => ""),
+      interrupt: slot(() => ""),
+      close: slot(() => {}),
+      event: signal(),
     },
     system: {
       stats: slot(() => JSON.stringify({ cpu: 12, mem: 48, gpu: null })),
       keepAwake: slot(on => on),
     },
     windowApi: Object.fromEntries(
-      ["minimize", "close", "toggleMaximize", "startDrag", "startResize", "applySettings", "quit", "flushed"].map(name => [name, slot(() => {})])),
+      ["minimize", "close", "toggleMaximize", "startDrag", "startResize", "applySettings", "quit", "flushed", "notify"].map(name => [name, slot(() => {})])),
   };
 }

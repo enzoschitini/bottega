@@ -24,10 +24,12 @@ const currentTab = () => tabOf(active);
 const call = (tab, method) => tab && views[tab.kind][method]?.(tab, tab.element);
 /* a saved terminal is stored among the commands, but has a kind of its own on screen */
 const tabKind = found => !found ? null : found.item.terminal ? "terminal" : found.kind;
+const isFree = tab => tab?.kind === "session" || tab?.kind === "agent";
 const isShell = tab => tab?.kind === "session" || tab?.kind === "terminal";
 /* the project a tab belongs to, or null: a free terminal stays open when its project is removed */
 function projectOf(tab) {
   if (!tab) return null;
+  if (tab.kind === "agent") return projectOfAgent(agentOf(tab.id)) || null;
   if (tab.kind !== "session") return findItem(tab.id)?.project || null;
   return state.data.projects.find(project => project.id === tab.project) || null;
 }
@@ -113,14 +115,15 @@ async function restartCommand(id) {
 }
 function stopTab(id = active) {
   const tab = tabOf(id);
-  if (tab && tab.kind !== "request" && tab.state === "run") stopProcess(tab);
+  if (tab?.kind === "agent") { if (tab.state === "run") stopAgent(agentOf(tab.id)); }
+  else if (tab && tab.kind !== "request" && tab.state === "run") stopProcess(tab);
 }
 function removeTab(id) {
   const i = tabs.findIndex(tab => tab.id === id);
   if (i < 0) return;
   const tab = tabs[i];
   /* closing a tab ends its process */
-  if (tab.kind !== "request") stopProcess(tab);
+  if (tab.kind !== "request" && tab.kind !== "agent") stopProcess(tab);
   call(tab, "destroy");
   tab.element.remove();
   tabs.splice(i, 1);
@@ -173,6 +176,7 @@ const closedGroups = new Set();
 let lastActive = null;
 
 function tabName(tab) {
+  if (tab.kind === "agent") return nameOf(agentOf(tab.id));
   if (tab.kind !== "session") return findItem(tab.id).item.name;
   /* grouped tabs already carry the name of the project */
   const project = !prefs().grouped && projectOf(tab);
@@ -289,11 +293,12 @@ function renderView() {
 }
 function renderChrome() {
   const tab = currentTab();
-  const info = tab && tab.kind !== "session" ? findItem(tab.id) : null;
+  const info = tab && !isFree(tab) ? findItem(tab.id) : null;
   const project = projectOf(tab);
   const muted = textContent => el("span", { className: "cwd", textContent });
   $("cmdline").replaceChildren(...(
     !tab ? [muted(t("searchHint"))]
+    : tab.kind === "agent" ? [muted(project.name + " "), muted(project.path)]
     : tab.kind === "session" ? [...(project ? [muted(project.name + " ")] : []), muted(tab.cwd)]
     : tab.kind === "terminal" ? [muted(project.name + " "), muted(cwdOf(project, info.item))]
     : tab.kind === "request" ? [muted(info.item.method + " "), resolveUrl(info.item, info.project)]
@@ -304,7 +309,7 @@ function renderChrome() {
   const label = { run: t("stRun"), done: t("stDone"), fail: t("stFail"), idle: t("stIdle") };
   let left = t("noSession");
   if (tab) {
-    const shell = tab.kind === "session" ? tab.shell : info.kind === "command" ? info.item.shell : null;
+    const shell = tab.kind === "session" ? tab.shell : info?.kind === "command" ? info.item.shell : null;
     left = views[tab.kind].status?.(tab) ?? [label[tab.state], shell, tab.kind === "command" && tab.state === "idle" ? t("enterRun") : null].filter(Boolean).join(", ");
   }
   $("statusL").textContent = left;
@@ -313,8 +318,9 @@ function renderChrome() {
   $("fwd").disabled = !future.length;
 }
 function render() {
+  syncAgents();
   /* tabs of items that were deleted (or replaced by an import) */
-  for (const tab of [...tabs]) if (tab.kind !== "session" && tabKind(findItem(tab.id)) !== tab.kind) removeTab(tab.id);
+  for (const tab of [...tabs]) if (!isFree(tab) && tabKind(findItem(tab.id)) !== tab.kind) removeTab(tab.id);
   renderSidebar();
   renderTabs();
   renderFavs();
@@ -322,4 +328,5 @@ function render() {
   renderView();
   renderChrome();
   renderNotes();
+  renderAgentButton();
 }

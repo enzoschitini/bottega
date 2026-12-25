@@ -23,6 +23,13 @@ _SETTINGS = {
     "mem": ("on", "off"),
     "gpu": ("on", "off"),
     "awake": ("on", "off"),
+    "agentMode": ("manual", "acceptEdits", "plan", "auto"),
+    "agentModel": ("default", "opus", "sonnet", "haiku", "fable"),
+    "agentEffort": ("default", "low", "medium", "high", "xhigh", "max"),
+    "agentSound": ("none", "chime", "bell", "pop", "soft"),
+    "agentVolume": tuple(str(n) for n in range(0, 101, 10)),
+    "agentNotify": ("on", "off"),
+    "agentMarkdown": ("on", "off"),
 }
 
 _PROJECT = {"id": str, "name": str, "path": str, "base": str}
@@ -35,7 +42,10 @@ _ITEMS = {
 
 def empty_data() -> dict:
     settings = {"lang": "en", "theme": "dark", "shell": "PowerShell", "size": "13", "onClose": "quit",
-                "controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on"}
+                "controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on",
+                "agentMode": "manual", "agentModel": "default", "agentEffort": "default",
+                "agentSound": "chime", "agentVolume": "60", "agentNotify": "on",
+                "agentMarkdown": "off"}
     return {"version": VERSION, "settings": settings, "projects": []}
 
 

@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/dashboard.css">
 <link rel="stylesheet" href="css/statusbar.css">
+<link rel="stylesheet" href="css/agents.css">
 </head>
 <body>
 
@@ -40,6 +41,7 @@
       </div>
       <div class="group end">
         <div class="capsule">
+          <button class="icon badge" id="agButton" data-do="agents"><svg viewBox="0 0 16 16"><path d="M8 1.500l1.600 4.900L14.500 8l-4.900 1.600L8 14.500 6.400 9.600 1.500 8l4.900-1.600z"/></svg></button>
           <button class="icon badge" id="notes" data-do="notebook"><svg viewBox="0 0 16 16"><path d="M4 1.500h8.500v13H4a1.500 1.500 0 0 1-1.500-1.500V3A1.500 1.500 0 0 1 4 1.500zM8.500 5v3.500M8.500 11v.1"/></svg></button>
           <button class="icon" data-do="theme" data-tt="theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg></button>
           <button class="icon" data-do="new" data-tt="newSession"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
@@ -103,6 +105,18 @@
             </div>
           </section>
           <section>
+            <h3 data-t="agents"></h3>
+            <div class="card-list">
+            <label class="option"><span class="text"><b data-t="agMode"></b><small data-t="agModeHint"></small></span><select name="agentMode"><option value="manual" data-t="m_manual"></option><option value="acceptEdits" data-t="m_acceptEdits"></option><option value="plan" data-t="m_plan"></option><option value="auto" data-t="m_auto"></option></select></label>
+            <label class="option"><span class="text"><b data-t="agModel"></b><small data-t="agModelHint"></small></span><select name="agentModel"><option value="default" data-t="agDefault"></option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option><option value="fable">Fable</option></select></label>
+            <label class="option"><span class="text"><b data-t="agEffort"></b><small data-t="agEffortHint"></small></span><select name="agentEffort"><option value="default" data-t="agDefault"></option><option value="low" data-t="e_low"></option><option value="medium" data-t="e_medium"></option><option value="high" data-t="e_high"></option><option value="xhigh" data-t="e_xhigh"></option><option value="max" data-t="e_max"></option></select></label>
+            <label class="option"><span class="text"><b data-t="agNotify"></b><small data-t="agNotifyHint"></small></span><input type="checkbox" name="agentNotify"></label>
+            <label class="option"><span class="text"><b data-t="agSound"></b><small data-t="agSoundHint"></small></span><select name="agentSound"><option value="chime" data-t="snd_chime"></option><option value="bell" data-t="snd_bell"></option><option value="pop" data-t="snd_pop"></option><option value="soft" data-t="snd_soft"></option><option value="none" data-t="snd_none"></option></select></label>
+            <label class="option"><span class="text"><b data-t="agVolume"></b><small data-t="agVolumeHint"></small></span><input type="range" name="agentVolume" min="0" max="100" step="10"></label>
+            <label class="option"><span class="text"><b data-t="agMarkdown"></b><small data-t="agMarkdownHint"></small></span><input type="checkbox" name="agentMarkdown"></label>
+            </div>
+          </section>
+          <section>
             <h3 data-t="setData"></h3>
             <div class="card-list">
             <div class="option"><span class="text"><b data-t="exportData"></b><small data-t="setExportHint"></small></span><button type="button" data-do="exportData" data-t="exportData"></button></div>
@@ -152,6 +166,8 @@
 </dialog>
 
 <dialog id="toolDialog"></dialog>
+<dialog id="agDialog"></dialog>
+<dialog id="agShot"></dialog>
 
 <dialog id="projDialog">
   <form method="dialog" id="projForm">
@@ -188,6 +204,8 @@
 <script src="js/report.js"></script>
 <script src="js/project.js"></script>
 <script src="js/dashboard.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/agents.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

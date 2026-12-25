@@ -169,6 +169,9 @@ section.view { flex: 1; min-width: 0; display: flex; flex-direction: column; bac
 
 /* diálogos */
 dialog { margin: 12vh auto auto; width: min(460px, 92vw); background: var(--side); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: 0 24px 70px #000a; }
+/* a form taller than the window scrolls, with no scroll bar, so its buttons stay reachable */
+dialog { max-height: calc(88vh - 16px); overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 760px) { dialog { margin-top: 16px; max-height: calc(100vh - 32px); } }
 dialog::backdrop { background: #0008; }
 dialog h2 { font-size: 16px; margin-bottom: 12px; }
 dialog label { display: block; margin-bottom: 10px; color: var(--muted); }

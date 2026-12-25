@@ -3,8 +3,10 @@ function renderFavs() {
   const favs = allCommands().filter(x => x.item.fav);
   $("favs").replaceChildren(...favs.map(({ item }) => el("div", { className: "fav" },
     el("button", { onclick: () => openItem(item.id), title: item.cmd }, dot(item.id), item.name),
-    playButton("play", item))));
-  if (!favs.length) $("favs").append(el("span", { className: "hint", textContent: t("pinHint") }));
+    playButton("play", item))),
+    ...agents.filter(a => a.fav).map(a => el("div", { className: "fav" },
+      el("button", { onclick: () => openAgent(a.id), title: statusText(a) }, "✦ ", nameOf(a)))));
+  if (!$("favs").children.length) $("favs").append(el("span", { className: "hint", textContent: t("pinHint") }));
 }
 function search() {
   $("q").value = "";
@@ -46,7 +48,7 @@ Object.assign(actions, {
     save();
   },
   settings: () => openSettings(),
-  close: async () => { await flushSave(); api.windowApi.close(); },
+  close: async () => { await flushSave(); await saveAgents(); api.windowApi.close(); },
   hide: () => api.windowApi.minimize(),
   full: () => api.windowApi.toggleMaximize(),
 });
@@ -104,6 +106,7 @@ for (const edge of ["top", "bottom", "left", "right", "top-left", "top-right", "
 
 apiReady.then(async () => {
   await loadState();
+  await loadAgents();
   state.shells = await api.terminal.shells();
   applySettings();
   render();

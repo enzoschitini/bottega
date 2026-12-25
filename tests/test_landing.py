@@ -61,7 +61,7 @@ def test_hero_demo_dialog_does_not_take_the_focus(qtbot):
     state = run_js(view, f"""
         const app = {hero};
         app.showReport({{ text: "report", n: 0 }});
-        const box = app.document.getElementById("v3Dialog");
+        const box = app.document.getElementById("toolDialog");
         ({{ open: box.open, focusInside: box.contains(app.document.activeElement),
            position: app.getComputedStyle(box).position }})
     """)
@@ -103,9 +103,8 @@ def test_demo_has_saved_terminals_and_descriptions(demo):
     assert demo("!!document.querySelector('#cmdDialog input[name=desc]')")
     assert demo("""
         [...document.querySelectorAll('#tree .row.terminal')][0].click();
-        const input = document.querySelector('.prompt input');
-        [input.value, document.querySelector('.prompt span').textContent]
-    """) == ["", "PS C:\\repos\\online-store>"]
+        [currentTab().kind, document.querySelector('#cmdline').textContent]
+    """) == ["terminal", "online-store C:\\repos\\online-store"]
 
 
 def test_demo_creates_a_terminal_item(demo):
@@ -113,7 +112,7 @@ def test_demo_creates_a_terminal_item(demo):
         document.querySelector('.side-foot [data-do="command"]').click();
         const form = document.getElementById('cmdForm');
         const radio = form.querySelector('input[value=terminal]');
-        radio.checked = true; radio.onchange();
+        radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true }));
         form.elements.name.value = 'Scratch';
         form.elements.desc.value = 'For quick checks';
         const hidden = form.elements.cmd.closest('label').hidden;
@@ -124,11 +123,20 @@ def test_demo_creates_a_terminal_item(demo):
 
 
 def test_demo_new_terminal_opens_in_the_project_or_at_the_root(demo):
-    prompt = "document.querySelector('.prompt span').textContent"
     demo("newSession()")
-    assert demo(prompt) == "PS C:\\>"
-    demo("open(projects[1].commands[0].id); document.querySelector('[data-do=new]').click()")
-    assert demo(prompt) == "PS C:\\repos\\company-blog>"
+    assert demo("currentTab().cwd") == "C:\\"
+    demo("openItem(state.data.projects[1].commands[0].id); document.querySelector('[data-do=new]').click()")
+    assert demo("currentTab().cwd") == "C:\\repos\\company-blog"
+
+
+def test_demo_has_agents_that_answer(demo, qtbot):
+    assert demo("[...document.querySelectorAll('#home .switch button')].map(b => b.textContent)") == [
+        "Processes", "Agents", "Metrics"]
+    assert wait_until(lambda: demo("agents.map(a => a.status).sort().join()") == "idle,review,waiting", 10)
+    demo("openAgent('g3'); say(agents.find(a => a.id === 'g3'), 'hello')")
+    assert wait_until(lambda: demo("!!document.querySelector('.ag-ask')"), 10)
+    demo("document.querySelector('.ag-ask .solid').click()")
+    assert wait_until(lambda: demo("document.querySelector('.ag-body').textContent.includes('28 tests passed')"), 10)
 
 
 def test_demo_settings_is_a_screen_with_the_new_options(demo):
@@ -151,11 +159,8 @@ def test_demo_settings_is_a_screen_with_the_new_options(demo):
 def test_demo_status_bar_has_meters_and_the_coffee_cup(demo):
     assert demo("[...document.querySelectorAll('#statusBar .value')].map(n => /^\\d+%$/.test(n.textContent))") == [
         True, True, True]
-    assert demo("""
-        const cup = document.getElementById('awakeBtn');
-        cup.click();
-        cup.getAttribute('aria-pressed')
-    """) == "true"
+    demo("document.getElementById('awakeBtn').click()")
+    assert wait_until(lambda: demo("document.getElementById('awakeBtn').getAttribute('aria-pressed')") == "true", 5)
 
 
 def test_demo_tabs_scroll_without_overlapping(demo):
@@ -163,7 +168,7 @@ def test_demo_tabs_scroll_without_overlapping(demo):
     state = demo("""
         const strip = document.querySelector('#tabs .strip');
         ({ scrolls: strip.scrollWidth > strip.clientWidth,
-           clear: strip.getBoundingClientRect().right <= document.querySelector('.v9-closeall').getBoundingClientRect().left })
+           clear: strip.getBoundingClientRect().right <= document.querySelector('.close-all').getBoundingClientRect().left })
     """)
     assert state == {"scrolls": True, "clear": True}
 
@@ -226,3 +231,18 @@ def test_reveal_animation_plays_again_on_every_way_down(qtbot):
     run_js(view, "scrollTo(0, document.body.scrollHeight)")  # past it: nothing is rearmed
     qtbot.wait(500)
     assert run_js(view, shown)
+
+
+def test_the_demo_at_the_top_plays_to_the_end(qtbot):
+    """It presses the buttons of the app by itself: one that moved would stop it without a sound."""
+    view = QWebEngineView()
+    profile = QWebEngineProfile(view)  # off the record
+    view.setPage(QWebEnginePage(profile, view))
+    view.page().console = []  # expected by run_js
+    qtbot.addWidget(view)
+    view.resize(1280, 900)
+    with qtbot.waitSignal(view.loadFinished, timeout=20_000):
+        view.load(QUrl.fromLocalFile(str(PAGE)))
+    view.show()
+    board = "!!document.getElementById('heroApp').contentWindow.document.querySelector('.ag-board')"
+    assert wait_until(lambda: run_js(view, board), 60, 0.5)

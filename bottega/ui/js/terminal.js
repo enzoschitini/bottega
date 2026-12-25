@@ -282,6 +282,7 @@ function showBar(tab, bar) {
     bar.append(button(t("runAnyway"), () => startAnyway(tab), "quiet"));
   }
   bar.append(button(t("copyAi"), () => showReport(report(tab)), conflict ? "quiet" : "solid"));
+  bar.append(button(t("agSendError"), () => newAgent(findItem(tab.id).project.id, t("agFix") + "\n\n" + report(tab).text), "quiet"));
 }
 registerView("command", {
   ...terminalView,

@@ -1,6 +1,6 @@
 /* The application data (the content of data.json) and small helpers used everywhere. */
 const state = {
-  data: { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on" }, projects: [] },
+  data: { version: 1, settings: { lang: "en", theme: "dark", shell: "PowerShell", size: "13", onClose: "quit", controls: "mac", radius: "12", cpu: "on", mem: "on", gpu: "on", awake: "on", agentMode: "manual", agentModel: "default", agentEffort: "default", agentSound: "chime", agentVolume: "60", agentNotify: "on", agentMarkdown: "off" }, projects: [] },
   shells: ["PowerShell", "CMD", "Git Bash"], /* replaced by the installed ones at start */
   loaded: false, /* nothing is saved before the file has been read */
 };
@@ -64,7 +64,7 @@ function forgetChanges() {
 
 /* asked by the application when it is quitting from outside the page (Alt+F4, tray) */
 async function flushBeforeQuit() {
-  try { await flushSave(); } finally { api.windowApi.flushed(); }
+  try { await flushSave(); await saveAgents(); } finally { api.windowApi.flushed(); }
 }
 
 /* reads data.json; also used after an import (then call applySettings() and render()) */

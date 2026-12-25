@@ -4,7 +4,10 @@ import pytest
 
 from bottega.core.store import _validate, empty_data
 
-NEW = {"controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on"}
+NEW = {"controls": "mac", "radius": "12", "cpu": "on", "mem": "on", "gpu": "on", "awake": "on",
+       "agentMode": "manual", "agentModel": "default", "agentEffort": "default",
+       "agentSound": "chime", "agentVolume": "60", "agentNotify": "on",
+       "agentMarkdown": "off"}
 
 
 def test_new_settings_have_defaults_and_closing_quits():
